@@ -1,0 +1,422 @@
+@reference '../../web/src/index.css';
+
+/* A design system's own look. The --ds- variables are its tokens, the cockpit's colours are around them. */
+.ds {
+  --k-ground: var(--muted);
+  --k-card: var(--card);
+  --k-ink: var(--foreground);
+  --k-ink-2: var(--muted-foreground);
+  --k-line: var(--border);
+  --k-accent: var(--foreground);
+  --k-accent-soft: var(--accent);
+  --k-radius: 12px;
+  --k-shadow: 0 1px 2px #1620200d, 0 4px 10px #1620200a, 0 12px 32px #16202014;
+  --k-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  color: var(--k-ink);
+  contain: paint;
+  margin: -24px;
+  padding: 24px;
+}
+
+/* The overview's cards */
+.ds-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.ds-cards.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ds-card {
+  display: flex;
+  gap: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--k-radius);
+  background: var(--k-card);
+  box-shadow:
+    0 0 0 1px var(--k-line),
+    var(--k-shadow);
+  color: var(--k-ink);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  transition: transform 180ms var(--k-ease);
+}
+.ds-card:is(:hover, :focus-visible) {
+  outline: 2px solid var(--k-accent);
+  outline-offset: 2px;
+}
+.ds-card:active {
+  transform: scale(0.98);
+}
+.ds-preview {
+  position: relative;
+  display: grid;
+  height: 148px;
+  overflow: hidden;
+  place-items: center;
+  background: var(--k-ground);
+}
+.ds-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  font-size: 15px;
+  line-height: 21px;
+  letter-spacing: -0.23px;
+}
+.ds-text b {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.41px;
+}
+.ds-text span {
+  color: var(--k-ink-2);
+}
+.pv-tokens {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.pv-aa {
+  color: var(--k-accent);
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.4px;
+}
+.pv-dots {
+  display: flex;
+  gap: 8px;
+}
+.pv-dots i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--k-line);
+}
+.pv-list {
+  display: flex;
+  flex-direction: column;
+  width: min(78%, 192px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--k-card);
+  box-shadow: var(--k-shadow);
+}
+.pv-list span {
+  overflow: hidden;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.08px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-list span + span {
+  border-top: 1px solid var(--k-line);
+}
+.pv-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pv-still.is-page {
+  object-position: top;
+}
+.pv-screens {
+  display: flex;
+  gap: 10px;
+}
+.pv-screens i {
+  width: 52px;
+  height: 100px;
+  border-radius: 9px;
+  background: var(--k-card);
+  box-shadow: var(--k-shadow);
+}
+
+.ds-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+a.ds-credit {
+  width: fit-content;
+}
+
+/* Tokens */
+.token-group + .token-group {
+  margin-top: 32px;
+}
+.token-group h2 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.26px;
+}
+.tk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 16px;
+  margin-top: 16px;
+}
+.tk-grid.is-rows {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  max-width: 760px;
+  overflow: hidden;
+  border-radius: var(--k-radius);
+  background: var(--k-card);
+  box-shadow:
+    0 0 0 1px var(--k-line),
+    var(--k-shadow);
+}
+.tk-grid.is-rows > * + * {
+  border-top: 1px solid var(--k-line);
+}
+.tk-tile {
+  min-width: 0;
+}
+.tk-name {
+  display: block;
+  color: var(--k-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.tk-value {
+  display: block;
+  color: var(--k-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.tk-tile summary {
+  line-height: 18px;
+  min-height: 44px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tk-tile summary .tk-name {
+  display: inline;
+}
+.tk-tile summary .tk-value {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tk-tile details[open] summary .tk-value {
+  display: none;
+}
+.tk-swatch,
+.tk-radius,
+.tk-shadow,
+.tk-photo {
+  display: block;
+  height: 88px;
+  margin-bottom: 8px;
+  border-radius: var(--k-radius);
+}
+.tk-swatch {
+  box-shadow: inset 0 0 0 1px var(--k-line);
+}
+.tk-radius {
+  width: 88px;
+  background: var(--k-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--k-accent);
+}
+.tk-shadow {
+  width: calc(100% - 16px);
+  margin: 8px 8px 20px;
+  background: var(--k-card);
+}
+.tk-photo {
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  background: var(--ds-photo, linear-gradient(120deg, #c98f6d, #5b7f8c 55%, #2f4a45)) center / cover;
+}
+.tk-glass {
+  width: 72%;
+  height: 44px;
+  border-radius: 999px;
+}
+.tk-type,
+.tk-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+}
+.tk-type p {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tk-plain {
+  gap: 2px;
+  padding-block: 12px;
+}
+.tk-space {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+}
+.tk-space .tk-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tk-bar {
+  max-width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--k-accent);
+}
+.tk-motion {
+  display: block;
+  width: 100%;
+  padding: 16px 20px;
+  text-align: left;
+  white-space: normal;
+}
+.tk-motion:focus-visible {
+  outline: 2px solid var(--k-accent);
+  outline-offset: -2px;
+}
+.tk-track {
+  position: relative;
+  display: block;
+  height: 24px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: var(--k-ground);
+  container-type: inline-size;
+}
+.tk-track i {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--k-accent);
+  transition: transform 350ms var(--k-ease);
+}
+.tk-motion.is-play .tk-track i {
+  transform: translateX(calc(100cqw - 24px));
+}
+
+/* Inventory */
+.ds-docs {
+  margin-bottom: 20px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.ds-docs li + li {
+  border-top: 1px solid var(--border);
+}
+.ds-docs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  font-size: 15px;
+  text-align: left;
+  white-space: normal;
+}
+.ds-docs button span {
+  flex: 1;
+  min-width: 0;
+}
+.ds-docs svg {
+  width: 16px;
+  color: var(--muted-foreground);
+}
+.ds-toc {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  column-gap: 24px;
+  max-height: 32dvh;
+  margin-block: 12px 24px;
+  padding: 8px 16px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--muted);
+}
+.ds-toc button {
+  justify-content: flex-start;
+  min-height: 32px;
+  color: var(--foreground);
+  font-size: 14px;
+  text-align: left;
+  white-space: normal;
+}
+:is(.ds-toc, .ds-docs) button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.ds-doc {
+  max-width: 760px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.ds-doc h2 {
+  scroll-margin-block-start: 16px;
+}
+
+@variant max-md {
+  a.ds-credit {
+    min-height: 44px;
+    margin-top: 0;
+  }
+  .ds-toc button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .ds {
+    margin: -16px;
+    padding: 16px;
+  }
+  .ds-cards,
+  .ds-cards.is-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tk-grid:not(.is-rows) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tk-space {
+    grid-template-columns: 12ch minmax(0, 1fr) 48px;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds :is(.tk-track i, .ds-card) {
+    transition: none;
+  }
+}

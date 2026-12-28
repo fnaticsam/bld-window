@@ -1,0 +1,55 @@
+<div id="opening" data-not-kept>
+  <p role="status">Opening</p>
+  <div><i></i><i></i><i></i></div>
+</div>
+<script>
+  {
+    const opening = document.getElementById('opening')
+    const mark = opening.querySelector('div')
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const app = document.getElementById('app')
+    const longest = setTimeout(leave, 8000)
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('[data-ui="cockpit"][data-cockpit-ready="true"]')) leave()
+    })
+    const shown = () => {
+      if (!document.querySelector('[data-ui="cockpit"]')) leave()
+    }
+    app.setAttribute('aria-hidden', 'true')
+    if (still) mark.animate({ opacity: [0, 1] }, { delay: 200, duration: 200, fill: 'backwards' })
+    watch.observe(app, { attributeFilter: ['data-cockpit-ready'], childList: true, subtree: true })
+    addEventListener('ultimate:shown', shown)
+    if (document.getElementById('resume')) leave()
+
+    function leave() {
+      clearTimeout(longest)
+      watch.disconnect()
+      removeEventListener('ultimate:shown', shown)
+      app.removeAttribute('aria-hidden')
+      const seen = [mark, mark.firstChild].every((part) => getComputedStyle(part).opacity > 0)
+      if (!seen || document.hidden || document.getElementById('resume')) return opening.remove()
+      const end = { duration: 200, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'both' }
+      const place = document.querySelector('[data-ui="cockpit-top"] button :is(svg, img, i)')
+      let transform = 'none'
+      if (place && !still) {
+        const from = mark.getBoundingClientRect()
+        const to = place.getBoundingClientRect()
+        transform = `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.width / from.width})`
+      }
+      opening.style.pointerEvents = 'none'
+      for (const animation of opening.getAnimations({ subtree: true })) animation.pause()
+      mark.animate(
+        [
+          { opacity: 1, offset: 0.5 },
+          { opacity: 0, transform },
+        ],
+        end,
+      )
+      if (!still)
+        for (const part of document.querySelectorAll('[data-ui="cockpit"] > :not(header)'))
+          part.animate({ transform: ['translateY(14px)', 'none'] }, 200)
+      const clear = opening.animate({ opacity: 0 }, { ...end, pseudoElement: '::before' })
+      clear.onfinish = () => opening.remove()
+    }
+  }
+</script>

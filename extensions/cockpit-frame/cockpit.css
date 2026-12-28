@@ -1,0 +1,230 @@
+@reference '../../web/src/index.css';
+
+/* The cockpit's own look, only while its window is on screen; menus and sheets outside the window take it too. */
+:root:has([data-ui='cockpit']) {
+  color-scheme: light;
+  --background: #f9f1ee;
+  --foreground: #212d29;
+  --card: #fffdfc;
+  --popover: #fffdfc;
+  --primary: #253d36;
+  --primary-foreground: #fff;
+  --secondary: #f0e8e3;
+  --muted: #f3ece7;
+  --muted-foreground: #626a66;
+  --accent: #efe6e0;
+  --destructive: #b3372a;
+  --border: #45352a1c;
+  --input: #45352a2b;
+  --ring: #7341ce;
+  --brand: #7341ce;
+  --brand-foreground: #fffdfc;
+  --success: #17694a;
+  --warning: #a24f10;
+  --note: #cd771b;
+  --error: #a8321f;
+  --diff-add: #08734d;
+  --diff-del: #9c2f22;
+  --terminal: #f3ece7;
+  --sidebar: #f0e8e3;
+  --cockpit-claude: #c1542e;
+  --cockpit-codex: #296bcc;
+  --cockpit-ultimate: #7341ce;
+  --cockpit-build: #b9a0f2;
+  --cockpit-claude-1: #c1542e;
+  --cockpit-claude-2: #d98a6b;
+  --cockpit-claude-3: #8f3c20;
+  --cockpit-codex-1: #7ba1e6;
+  --cockpit-codex-2: #3f74d3;
+  --cockpit-codex-3: #28509c;
+  --cockpit-working: #8551cf;
+  --cockpit-resting: #a3a9a6;
+  --cockpit-branch: #cbc0b9;
+  --cockpit-new: light-dark(#b85c0e, #e8924a);
+  --cockpit-new-foreground: light-dark(#fff, #241202);
+  --cockpit-green: #2f8465;
+  --cockpit-blue: #3569c4;
+  --cockpit-violet: #6a55cc;
+  --cockpit-teal: #1d7f8c;
+  --cockpit-olive: #77720f;
+  --cockpit-amber: #a8690a;
+  --cockpit-slate: #5c6a74;
+  --cockpit-other: #8d8782;
+  --cockpit-ok: #3b8a6f;
+  --cockpit-high: #b57c25;
+  --cockpit-full: #a93f4b;
+  --cockpit-box: 0 1px 2px #44200e0a, 0 10px 26px #44200e0f;
+  --cockpit-box-lift: 0 0 0 1px var(--border), var(--cockpit-box);
+  --cockpit-box-corner: 18px;
+  --cockpit-selected: 0 1px 3px #44200e0e, 0 0 0 1px #46302609;
+  --cockpit-glass: #fffdfcc7;
+  --cockpit-glass-behind: blur(16px) saturate(1.7);
+  --cockpit-glass-rim: inset 0 0 0 0.5px #ffffffb3, inset 0 1px 0 #fff, 0 0 0 0.5px #45352a29;
+  --cockpit-glass-shadow: 0 1px 2px #44200e14, 0 10px 28px #44200e29;
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    --cockpit-glass: var(--card);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    --cockpit-glass: var(--card);
+    --cockpit-glass-behind: none;
+  }
+  @media (prefers-contrast: more) {
+    --cockpit-glass: var(--card);
+    --cockpit-glass-behind: none;
+    --cockpit-glass-rim: 0 0 0 1px var(--foreground);
+  }
+}
+
+/* The phone's menu floats over the page, which reaches down behind the home bar. */
+:root:has([data-ui='cockpit']) {
+  --cockpit-menu: 0px;
+  --menu-bottom: max(10px, calc(env(safe-area-inset-bottom) - 10px));
+  --menu-height: 56px;
+  --menu-item: 86px;
+  @media (height < 31.25rem) {
+    --menu-height: 48px;
+    --menu-item: 98px;
+  }
+}
+:root:has([data-ui='cockpit-menu']) {
+  --cockpit-menu: calc(var(--menu-bottom) + var(--menu-height) + 10px);
+}
+[data-ui='cockpit']:has(> [data-ui='cockpit-menu']) {
+  margin-bottom: calc(-1 * var(--inset-bottom, 0px));
+}
+[data-ui='cockpit-menu'] {
+  position: absolute;
+  z-index: 30;
+  bottom: var(--menu-bottom);
+  left: 50%;
+  display: flex;
+  width: min(100% - 32px, calc(var(--items) * var(--menu-item) + 8px));
+  height: var(--menu-height);
+  margin-left: calc(min(100% - 32px, calc(var(--items) * var(--menu-item) + 8px)) / -2);
+  padding: 4px;
+  border-radius: 28px;
+  background: var(--cockpit-glass);
+  box-shadow: var(--cockpit-glass-rim), var(--cockpit-glass-shadow);
+  -webkit-backdrop-filter: var(--cockpit-glass-behind);
+  backdrop-filter: var(--cockpit-glass-behind);
+  transform-origin: 50% 100%;
+  transition:
+    transform 240ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 180ms ease-out;
+  user-select: none;
+  touch-action: manipulation;
+  --around: var(--card);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  & > button > span {
+    transition:
+      transform 240ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 140ms ease-out;
+  }
+  & > button:active > span:first-child {
+    transform: scale(0.92);
+  }
+  & > button::after {
+    position: absolute;
+    inset: -4px 0;
+    content: '';
+  }
+  @media (height < 31.25rem) {
+    & > button {
+      flex-direction: row;
+      gap: 13px;
+    }
+    &[data-inbox] {
+      --menu-item: 58px;
+      left: 10px;
+      margin-left: 0;
+      transform-origin: 0 100%;
+      & > button > span:last-child {
+        display: none;
+      }
+    }
+    &[data-inbox='open'] {
+      @media (width < 44rem) {
+        visibility: hidden;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-small] {
+      transform: scale(0.8);
+      @media (height >= 31.25rem) {
+        & > button > span:first-child {
+          transform: translateY(8px) scale(1.2);
+        }
+        & > button > span:last-child {
+          opacity: 0;
+        }
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    & > button > span,
+    & > [data-ui='cockpit-menu-open'] {
+      transition: opacity 140ms ease-out;
+    }
+    @starting-style {
+      transform: none;
+    }
+  }
+}
+[data-ui='cockpit-menu-open'] {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--items));
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--cockpit-build) 34%, transparent);
+  transition:
+    transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 140ms ease-out;
+  @media (prefers-contrast: more) {
+    box-shadow: inset 0 0 0 1px var(--foreground);
+  }
+}
+:root:has([role='dialog'], [role='alertdialog']) [data-ui='cockpit-menu'] {
+  visibility: hidden;
+}
+
+/* Prose is one step smaller than in a conversation, and a list's markers stand outside its text. */
+[data-ui='cockpit'] [role='log'] .markdown:not(.group\/tool .markdown),
+[data-ui='cockpit'] [role='log'] .is-user > div > p {
+  font-size: 0.875rem;
+}
+[data-ui='cockpit'] .markdown :is(ul, ol) {
+  list-style-position: outside;
+  padding-left: 1.375rem;
+}
+:root:has([data-ui='cockpit']) [role='dialog']:has([data-ui='palette']) :is(*, input) {
+  font-family: var(--font-sans);
+}
+[data-ui='cockpit'] aside [data-feature] {
+  color: var(--foreground);
+  @variant max-md {
+    font-size: 0.75rem;
+  }
+}
+[data-ultimate-work] [data-ui='sidebar-section-header'] {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  & span {
+    color: var(--muted-foreground);
+  }
+  @variant max-md {
+    height: 2.75rem;
+  }
+}
+[data-ui='cockpit'] :is(input, textarea)::placeholder,
+[data-ui='cockpit'] .group\/work > [data-ui='transcript-meta'],
+[data-ui='cockpit'] .group\/work > [data-ui='transcript-meta'] .tabular-nums {
+  color: var(--muted-foreground);
+}

@@ -1,0 +1,115 @@
+:root {
+  --opening-ground: #f0e8e3;
+}
+html:has(#opening),
+html:has([data-ui='cockpit']) {
+  background: var(--opening-ground);
+}
+#opening {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  display: grid;
+  place-content: center;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--opening-ground);
+  }
+  & p {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  & div {
+    position: relative;
+    width: 91px;
+    height: 81px;
+    transform-origin: 0 0;
+  }
+  & i {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 43px;
+    height: 38px;
+    border-radius: 9.4px;
+    background: #b9a0f2;
+    forced-color-adjust: none;
+    transform-origin: bottom;
+    animation:
+      opening-drop 0.52s 0.2s both,
+      opening-give 2.4s 1.3s infinite;
+  }
+  & i:nth-child(2) {
+    left: 48px;
+    animation-delay: 0.31s, 1.3s;
+  }
+  & i:nth-child(3) {
+    bottom: 43px;
+    left: 24px;
+    background: #7341ce;
+    animation-name: opening-drop, opening-hop;
+    animation-delay: 0.42s, 1.3s;
+  }
+}
+@keyframes opening-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-130px) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  25% {
+    opacity: 1;
+  }
+  48% {
+    transform: scale(1.14, 0.8);
+    animation-timing-function: ease-out;
+  }
+  70% {
+    transform: translateY(-9px) scale(0.97, 1.04);
+    animation-timing-function: ease-in;
+  }
+  88% {
+    transform: scale(1.04, 0.95);
+  }
+}
+@keyframes opening-hop {
+  8% {
+    transform: scale(1.08, 0.88);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  21% {
+    transform: translateY(-24px) rotate(6deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  32% {
+    transform: scale(1.1, 0.86);
+    animation-timing-function: ease-out;
+  }
+  40% {
+    transform: translateY(-3px);
+  }
+  46%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes opening-give {
+  0%,
+  31% {
+    transform: none;
+  }
+  35% {
+    transform: scale(1.05, 0.93);
+  }
+  46%,
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #opening i:nth-child(n) {
+    animation: none;
+  }
+}

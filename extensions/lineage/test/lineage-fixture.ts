@@ -1,0 +1,131 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Message } from '@earendil-works/pi-ai'
+import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
+import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
+import { defineTask } from '@earendil-works/pi-durable'
+import type { ConversationId } from '@earendil-works/pi-durable'
+import { afterEach, beforeAll, expect } from 'vitest'
+import { context } from '../../../server/harness.ts'
+import { branchProbe, fauxServer, post, sourceCopy, temp } from '../../../test/helpers.ts'
+
+// Shared by the lineage test files: importing this registers their source fixture and server cleanup.
+let ultimateRoot: string
+beforeAll(async () => {
+  ultimateRoot = await sourceCopy(await temp())
+  await branchProbe(ultimateRoot)
+  await writeFile(
+    join(ultimateRoot, '.ultimate/settings.json'),
+    JSON.stringify({
+      summaryModel: 'unavailable/test',
+      extensions: { enable: ['subagents'] },
+    }),
+  )
+})
+
+export type Server = Awaited<ReturnType<typeof fauxServer>>
+export const servers: Server[] = []
+// Each test owns its durable home; share only the read-only source fixture.
+afterEach(async () => {
+  for (const server of servers.splice(0)) await server.close()
+})
+
+export const textOf = (content: unknown) =>
+  typeof content === 'string'
+    ? content
+    : ((content ?? []) as { type: string; text?: string }[])
+        .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
+        .join('')
+
+/** The installed `lineage` prompt section as it renders for `id`. */
+export function section(server: Server, id: ConversationId) {
+  const lineage = server.host.registry.snapshot().extension('lineage')!.sections![0]
+  return lineage.render({ conversationId: id } as Parameters<typeof lineage.render>[0], context)
+}
+
+/**
+ * A faux server whose provider answers lineage summaries with LINEAGE SUMMARY and everything else with the last user
+ * text echoed; `requests` keeps every conversation request's messages, `condensedMaxTokens` each summary's output cap.
+ */
+export async function fixture(reopen?: string) {
+  const home = reopen ?? (await temp('ultimate-lineage-'))
+  const server = await fauxServer({ ultimateRoot, home, userHome: home })
+  servers.push(server)
+  const requests: Message[][] = []
+  const condensed: string[] = []
+  const condensedMaxTokens: (number | undefined)[] = []
+  /** While `condense` is set, compaction summaries wait for it. */
+  const gate: { condense?: Promise<void> } = {}
+  const route: FauxResponseFactory = async (transcript, options) => {
+    server.host.faux!.appendResponses([route])
+    const [system, first] = transcript.messages
+    if (textOf(system.content).startsWith('You condense')) {
+      condensed.push(textOf(first.content))
+      condensedMaxTokens.push(options?.maxTokens)
+      await gate.condense
+      return fauxAssistantMessage(`LINEAGE SUMMARY of ${textOf(first.content).slice(0, 40)}`)
+    }
+    requests.push([...transcript.messages])
+    const final = transcript.messages.at(-1)!
+    if (final.role === 'toolResult') return fauxAssistantMessage(`Tool: ${textOf(final.content)}`)
+    const last = transcript.messages.findLast((message) => message.role === 'user')
+    return fauxAssistantMessage(`echo ${textOf(last?.content)}`)
+  }
+  server.host.faux!.setResponses([route])
+  return { server, home, requests, condensed, condensedMaxTokens, gate }
+}
+
+export const branchFrom = async (server: Server, args: Record<string, unknown>) => {
+  const { status, data } = await post(server, '/api/extensions/branch-probe/actions/branch', {
+    args,
+  })
+  expect([status, data.error]).toEqual([200, undefined])
+  return data.result.id as ConversationId
+}
+
+/** Wait until `id`'s prompt is delivered and answered. */
+export const settled = async (server: Server, id: ConversationId) => {
+  const conversation = (await server.harness.conversation(id, context))!
+  await conversation.waitForIdle(context)
+  return conversation
+}
+
+/** The model's view of a conversation as [role, text] pairs, system messages left out. */
+export const said = (messages: readonly Message[]) =>
+  messages
+    .filter((message) => message.role !== 'system')
+    .map((message) => [message.role, textOf(message.content)])
+
+export const image = { type: 'image', data: 'aW1n', mimeType: 'image/png' } as const
+
+/** A second top-level conversation with the root's model. */
+export async function second(server: Server) {
+  const { model } = await server.root.agent(context)
+  return server.harness.createConversation(
+    { ownership: { kind: 'ownerless' }, agent: { model } },
+    context,
+  )
+}
+
+export const ask = async (server: Server, id: ConversationId, content: string) =>
+  (
+    await (await server.harness.conversation(id, context))!.submit(
+      { type: 'input', content },
+      context,
+    )
+  ).wait(context)
+
+export const anchor = defineTask<null, { phase: 'done' }, null>({
+  name: 'lineage-test.anchor',
+  version: 1,
+  initial: () => ({ phase: 'done' }),
+  phases: {
+    done: (_task, runtime, caller) =>
+      runtime.commit(
+        () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+        caller,
+      ),
+  },
+  abort: (_task, runtime, caller) =>
+    runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), caller),
+})

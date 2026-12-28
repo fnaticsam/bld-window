@@ -1,0 +1,41 @@
+bld
+Copyright (c) 2026 Sam Mathews
+Released under the MIT License (see LICENSE).
+
+bld is a modified copy of Ultimate, with extensions of its own. It is a separate project. It is not made, endorsed or
+supported by the authors of Ultimate, Pi, Claude Code or Codex.
+
+Ultimate
+  Copyright (c) 2026 Daniel Griesser, MIT License
+  https://github.com/HazAT/ultimate
+  Most of the code here is Ultimate. bld's own parts are the extensions/cockpit* folders, docs/bld, and changes
+  elsewhere.
+
+Pi Durable (@earendil-works/pi-durable), and the other @earendil-works/pi-* packages
+  By Earendil Works; pi-ai by Mario Zechner. Declared MIT in their package files.
+  https://github.com/earendil-works/pi
+  Installed as dependencies and changed by the files in patches/.
+
+pi-claude-code
+  Copyright (c) 2026 Armin Ronacher, MIT License, see the LICENSE file in the installed package
+  https://github.com/earendil-works/pi-claude-code
+  Installed as a dependency and changed by a file in patches/.
+
+extensions/push
+  Adapted from the notifications extension of mjaverto's fork of Ultimate, MIT License
+  https://github.com/mjaverto/ultimate
+  Its LICENSE file names one copyright holder: Copyright (c) 2026 Daniel Griesser. The text is the same as in LICENSE.
+
+extensions/parallel
+  Copyright (c) 2026 haza, MIT License, see extensions/parallel/LICENSE
+  https://github.com/HazAT/pi-parallel
+
+server/http.ts
+  Partly copied from pi-coding-agent. Copyright (c) 2025 Mario Zechner, MIT License, see the top of the file
+
+web/src/components/ai
+  Copyright 2023 Vercel, Inc., Apache License 2.0, modified by Ultimate and bld
+  See web/src/components/ai/LICENSE.
+
+Claude, Claude Code and Codex are names of their owners. They appear only to
+say which agent runs a lane or whose limits are shown. Their logos are not in this copy; plain letters stand in.

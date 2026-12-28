@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <!-- Home screen: standalone; App.tsx pads the safe area. No black-translucent status bar: under it iOS sizes the
+         viewport a status bar short at launch and full later, so the bottom line floated or the page scrolled. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="bld" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#0e0e10" />
+    <title>bld</title>
+    <style>
+      html {
+        background: oklch(0.985 0.002 270);
+      }
+      html.dark {
+        background: oklch(0.178 0.003 270);
+      }
+    </style>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      if (localStorage.getItem('ultimate.theme') === 'light') {
+        document.documentElement.classList.remove('dark')
+        const color = document.querySelector('meta[name=theme-color]:not([data-surface])')
+        if (color) color.content = '#f2f3f5'
+      }
+      // Files of the app did not arrive (its first ones here, a part in web/src/sdk/client.ts): load the page again when
+      // it can be fetched, once until a load is whole. WebKit keeps a failed file across reloads until it is fetched.
+      {
+        const mark = 'ultimate.reloaded-for-parts'
+        const arrives = (url) =>
+          fetch(url).then(
+            ({ status }) => status < 500,
+            () => false,
+          )
+        let loading = false
+        const loadAgain = async () => {
+          if (loading) return
+          loading = true
+          for (;;) {
+            const files = document.querySelectorAll('link[rel=modulepreload], script[src]')
+            await Promise.all([...files].map((file) => arrives(file.href || file.src)))
+            if (await arrives(new Request(location.href, { cache: 'no-store' }))) break
+            await new Promise((resolve) => setTimeout(resolve, 2000))
+          }
+          loading = false
+          if (sessionStorage.getItem(mark)) return
+          sessionStorage.setItem(mark, '1')
+          location.reload()
+        }
+        addEventListener('ultimate:part-missing', loadAgain)
+        const whole = new AbortController()
+        addEventListener('ultimate:whole', () => whole.abort())
+        addEventListener(
+          'error',
+          ({ target }) => {
+            if (target instanceof HTMLScriptElement) loadAgain()
+          },
+          { capture: true, signal: whole.signal },
+        )
+      }
+      // The page last left here was light although the theme is dark: start in its colour (web/src/sdk/client.ts).
+      if (localStorage.getItem('ultimate.opens-light'))
+        document.documentElement.classList.remove('dark')
+    </script>
+  </head>
+  <!-- iPhone Safari shows :active styles only on a page that listens for touches. -->
+  <body ontouchstart="">
+    <div id="app"></div>
+    <script>
+      // A reload paints the page as it last looked until the app has rendered again (web/src/sdk/resume.ts).
+      {
+        const resume = JSON.parse(sessionStorage.getItem('ultimate.resume') ?? 'null')
+        if (resume && Date.now() - resume.at < 30000) {
+          const view = document.createElement('div')
+          view.id = 'resume'
+          view.inert = true
+          view.style.cssText =
+            'position:fixed;inset:0;z-index:2147483647;background:var(--background)'
+          // The frame stays as the page that went away looked: sharp, until the app beneath shows the same again.
+          const frame = document.createElement('div')
+          frame.style.cssText = 'position:absolute;inset:0'
+          frame.innerHTML = resume.html
+          const style = document.createElement('style')
+          // Offscreen content sizes itself only once rendered: lay it all out now, so the scroll offsets land.
+          style.textContent = `${resume.css}
+            #resume * { content-visibility: visible !important; }`
+          view.append(style, frame)
+          document.body.append(view)
+          for (const element of view.querySelectorAll('[data-resume-scroll]')) {
+            const [top, left] = element.dataset.resumeScroll.split(',')
+            element.scrollTop = top
+            element.scrollLeft = left
+          }
+          // Keys typed while the picture shows; resume.ts replays the text into the field that had focus.
+          view.dataset.typed = ''
+          const typing = (event) => {
+            if (view.dataset.typed === undefined)
+              return removeEventListener('keydown', typing, true)
+            if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+            if (/^F\d+$/.test(event.key)) return
+            const typed = [...view.dataset.typed]
+            if (event.key === 'Backspace') typed.pop()
+            else if ([...event.key].length === 1) typed.push(event.key)
+            view.dataset.typed = typed.join('')
+            event.preventDefault()
+            event.stopImmediatePropagation()
+          }
+          addEventListener('keydown', typing, true)
+        }
+      }
+    </script>
+    <script type="module" src="/src/main.solid.tsx"></script>
+  </body>
+</html>

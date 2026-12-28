@@ -1,0 +1,99 @@
+/* The motion of the Inbox: the next question slides in while three blocks fall into place. */
+@keyframes inbox-drop {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+@keyframes inbox-hop {
+  40% {
+    transform: translateY(-4px) rotate(-7deg);
+  }
+  70% {
+    transform: translateY(0) rotate(4deg);
+  }
+}
+@keyframes inbox-tick {
+  from {
+    transform: scale(0.3);
+  }
+}
+@keyframes inbox-from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+@keyframes inbox-from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+@keyframes inbox-toast {
+  0% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  10%,
+  86% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(6px);
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes inbox-toast-still {
+  to {
+    visibility: hidden;
+  }
+}
+[data-inbox-blocks] {
+  overflow: visible;
+  & rect {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: inbox-drop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+  }
+  & rect:nth-child(1) {
+    animation-delay: 0.3s;
+  }
+  & rect:nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  &:hover rect {
+    animation: inbox-hop 0.5s ease-out;
+  }
+  &:hover rect:nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  &:hover rect:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+}
+[data-inbox-toast] {
+  animation: inbox-toast 2.8s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+[data-inbox-slide] {
+  animation: inbox-from-right 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-inbox-slide='left'] {
+  animation-name: inbox-from-left;
+}
+[data-inbox-ticks] {
+  animation: inbox-tick 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) 0.15s backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-inbox-blocks] rect,
+  [data-inbox-blocks]:hover rect,
+  [data-inbox-slide],
+  [data-inbox-ticks] {
+    animation: none;
+  }
+  [data-inbox-toast] {
+    animation-name: inbox-toast-still;
+  }
+}

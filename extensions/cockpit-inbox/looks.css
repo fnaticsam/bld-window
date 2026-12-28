@@ -1,0 +1,75 @@
+/* The colours of the Inbox: `--hue` draws an icon, `--block` fills a choice, `--ink` writes on it. */
+[data-hue] {
+  --ink: color-mix(in srgb, var(--hue) 45%, #170a24);
+}
+[data-hue='lilac'] {
+  --hue: #7341ce;
+  --block: #b9a0f2;
+}
+[data-hue='sand'] {
+  --hue: #96600f;
+  --block: #f2c67f;
+}
+[data-hue='blue'] {
+  --hue: #3569c4;
+  --block: #a5c3f5;
+}
+[data-hue='teal'] {
+  --hue: #1d7f8c;
+  --block: #8fd3d3;
+}
+[data-hue='olive'] {
+  --hue: #77720f;
+  --block: #d8d27a;
+}
+[data-hue='rose'] {
+  --hue: #a93f4b;
+  --block: #f3a3a3;
+}
+[data-hue='slate'] {
+  --hue: #5c6a74;
+  --block: #c3cdd3;
+}
+[data-hue='amber'] {
+  --hue: #a8690a;
+}
+[data-hue='clay'] {
+  --hue: #b8541c;
+}
+[data-hue='violet'] {
+  --hue: #6a55cc;
+}
+[data-hue='green'] {
+  --hue: #2f8465;
+}
+[data-hue='warning'] {
+  --hue: #a24f10;
+}
+[data-hue='alert'] {
+  --hue: #a24f10;
+  --block: #b85c0e;
+  --ink: #fff;
+}
+@keyframes cockpit-tick {
+  from {
+    transform: scale(0.3);
+  }
+}
+@keyframes cockpit-come {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes cockpit-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes cockpit-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}

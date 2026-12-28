@@ -1,0 +1,511 @@
+import type { ConversationId, LiveState } from '@earendil-works/pi-durable'
+import type { JSX } from '@solidjs/web'
+import { ChevronRight } from '@lucide/solid'
+import { createMemo, For, mapArray, Show } from 'solid-js'
+import { Button } from '@/components/ui/button.solid.tsx'
+import {
+  useProvided,
+  cn,
+  docRef,
+  formatAgo,
+  keepLast,
+  plural,
+  Provided,
+  ROOT,
+  useAction,
+  useDocOf,
+  useEvents,
+} from '@/sdk/solid'
+import { parseConversationId } from '../../lib/ids.shared.ts'
+import { EVENT_FEED_SIZE } from '../../shared/events.ts'
+import { Committed } from '../coding-tools/refs.ts'
+import { ActivityAction } from '../conversations/refs.ts'
+import { FeatureTag } from '../conversations/ui.solid.tsx'
+import { MemoryDoc } from '../lineage/refs.ts'
+import { conversationState, conversationWait } from '../messages/ui.solid.tsx'
+import { RunsDoc } from '../subagents/refs.ts'
+import { ProgressAction, SubmissionLanded } from '../workspaces/refs.ts'
+import { CommitCount } from '../workspaces/ui.solid.tsx'
+import { earlierKey, foldLines } from './fold.web.ts'
+import type { FoldLine } from './fold.web.ts'
+import { PreviewUp, UnderRow } from './points.web.ts'
+import { referenceOnClick } from './reference-click.web.ts'
+import { ChildRow, RenameField, RowMenu, useRename, workingLabels } from './rows.solid.tsx'
+import { Section } from './section.solid.tsx'
+import { shell, useData, useSidebarState } from './state.solid.tsx'
+import { SummaryHistory } from './summaries.solid.tsx'
+import { workOf } from './work.web.ts'
+import type { Work } from './work.web.ts'
+
+export const appearance = {
+  failed: ['text-error', 'bg-error', 'failed'],
+  success: ['text-success', 'bg-success', 'done'],
+  brand: ['text-brand', 'animate-pulse-dot bg-brand', 'working'],
+  awaiting: ['text-brand', 'bg-brand', 'awaiting'],
+  waiting: ['text-amber-700 dark:text-amber-300', 'bg-amber-400', 'waiting'],
+  paused: ['text-warning', 'bg-amber-400', 'paused'],
+  quiet: ['text-muted-foreground/70', 'bg-muted-foreground/40', 'idle'],
+  unseen: ['text-muted-foreground/70', 'bg-brand', 'unseen'],
+} as const
+
+function useBranchState(id: () => ConversationId, reviewing: () => boolean) {
+  const data = useData()
+  const previewUp = useProvided(PreviewUp, id)
+  const facts = createMemo(() => data.facts(id()))
+  return createMemo((): { label: string; tone: keyof typeof appearance } => {
+    const queued = data.index().queue.find((item) => item.conversationId === id())
+    if (queued?.state === 'landing') return { label: 'landing', tone: 'success' }
+    if (queued) return { label: 'submitted', tone: 'success' }
+    if (data.parked(id())) return { label: 'paused', tone: 'paused' }
+    const state = conversationState(facts(), data.logOf(id()), data.timers())
+    if (state === 'working') {
+      const work = data.underway(id())
+      return {
+        label: reviewing()
+          ? 'reviewing'
+          : work === 'below' || work === 'background'
+            ? workingLabels[work]
+            : 'working',
+        tone: 'brand',
+      }
+    }
+    if (state === 'waits')
+      return { label: previewUp() ? 'preview awaits you' : 'waits on you', tone: 'waiting' }
+    if (state === 'awaiting') return { label: data.labelOf(facts())!, tone: 'awaiting' }
+    if (state === 'failed') return { label: 'failed', tone: 'failed' }
+    return previewUp()
+      ? { label: 'preview up', tone: 'awaiting' }
+      : { label: 'idle', tone: 'quiet' }
+  })
+}
+
+export const silentTooLong = 10 * 60_000
+const LiveDoc = docRef<LiveState>('pi.live')
+
+function ActivityLine(props: { id: ConversationId; activity: Activity }) {
+  const data = useData()
+  const working = () => data.busy(props.id)
+  const live = useDocOf(() => props.id, LiveDoc)
+  const idle = () =>
+    props.activity.lastAt === undefined || live()?.generation
+      ? 0
+      : data.now() - props.activity.lastAt
+  const silent = () => working() && idle() >= silentTooLong
+  const workers = () => props.activity.workers
+  return (
+    <span
+      class="flex min-w-0 items-center gap-1.5 pr-2 pb-0.5 pl-[30px] font-mono text-[0.625rem] leading-4 text-muted-foreground/70"
+      data-flight-activity={props.id}
+      title={`#${props.id}: ${props.activity.turns} turns and ${props.activity.calls} tool calls of its own; ${formatCost(props.activity.cost)} with its subagents`}
+    >
+      <span class="min-w-0 truncate">
+        {[
+          plural(props.activity.turns, 'turn'),
+          plural(props.activity.calls, 'call'),
+          formatCost(props.activity.cost),
+          workers() > 0 && `with ${plural(workers(), 'worker')}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </span>
+      <Show when={props.activity.lastAt !== undefined && idle() >= 60_000}>
+        <span aria-hidden="true" class="shrink-0">
+          ·
+        </span>
+        <span
+          class={cn('shrink-0', silent() && 'text-amber-700 dark:text-amber-300')}
+          data-silent={silent() || undefined}
+          title={`Last activity ${formatAgo(props.activity.lastAt!, data.now(), { ago: true })}`}
+        >
+          quiet {formatAgo(props.activity.lastAt!, data.now())}
+        </span>
+      </Show>
+    </span>
+  )
+}
+
+export const formatCost = (dollars: number) =>
+  `$${dollars < 10 ? dollars.toFixed(2) : Math.round(dollars)}`
+
+function PhasedFlightRow(props: {
+  id: ConversationId
+  work?: Work
+  activity?: Activity
+  reviewing: boolean
+  onConclude: (conclude: boolean) => void
+}) {
+  const data = useData()
+  const rename = useRename(() => props.id)
+  const conversation = createMemo(() => data.byConversation(props.id))
+  const shown = () => props.id === data.shownTop()
+  const feature = () => data.row(props.id)?.feature
+  const state = useBranchState(
+    () => props.id,
+    () => props.reviewing,
+  )
+  const looks = () =>
+    state().tone === 'quiet' && data.unseen(conversation())
+      ? appearance.unseen
+      : appearance[state().tone]
+  const latest = () => Math.max(conversation().inputAt ?? 0, conversation().answerAt ?? 0)
+  const title = () => conversation().title ?? `#${props.id}`
+  return (
+    <li>
+      <div class="group relative">
+        <Show when={rename.editing()}>
+          <RenameField
+            class="absolute inset-x-2 top-0.5 z-10 h-6 w-auto rounded-sm px-1.5 text-[0.75rem]"
+            id={props.id}
+            title={conversation().title}
+            finish={rename.finish}
+          />
+        </Show>
+        <SummaryHistory
+          class={cn(
+            'flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md py-1.5 pr-2 pl-2.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset',
+            shown() && 'bg-sidebar-accent',
+          )}
+          id={props.id}
+          inFlight
+          onOpen={(event) => {
+            if (!referenceOnClick(event, `#${props.id}`)) shell.switchConversation(props.id)
+          }}
+          rowRef={rename.rowRef}
+          shown={shown()}
+          title={title()}
+        >
+          <span class="flex w-full min-w-0 items-center gap-1.5 pr-5">
+            <span
+              class={cn('size-1.5 shrink-0 rounded-full', looks()[1])}
+              data-status={looks()[2]}
+            />
+            <span
+              class={cn(
+                'min-w-0 flex-1 truncate text-[0.75rem]',
+                shown() ? 'text-foreground' : 'text-foreground/85',
+              )}
+            >
+              {title()}
+            </span>
+          </span>
+          <span class="flex w-full min-w-0 items-center gap-1.5 pl-3 font-mono text-[0.625rem] leading-4 text-muted-foreground">
+            <Show when={feature()}>
+              {(tag) => <FeatureTag class="max-w-[35%] shrink-0" feature={tag()} />}
+            </Show>
+            <span class={cn('min-w-0 truncate', looks()[0])} title={state().label}>
+              {state().label}
+            </span>
+            <Show when={latest()}>
+              {(at) => (
+                <span class="ml-auto shrink-0 pl-1 text-muted-foreground/60">
+                  {formatAgo(at(), data.now())}
+                </span>
+              )}
+            </Show>
+          </span>
+        </SummaryHistory>
+        <Show when={!rename.editing()}>
+          <div class="absolute top-1 right-2 size-5">
+            <RowMenu
+              conversation={conversation()}
+              onConclude={props.onConclude}
+              onRename={rename.begin}
+            />
+          </div>
+        </Show>
+      </div>
+      <Show when={props.work}>
+        <span
+          class="flex min-w-0 items-center gap-2 pr-2 pb-0.5 pl-[30px] font-mono text-[0.625rem] leading-4 text-muted-foreground/80"
+          data-flight-work={props.id}
+        >
+          <Show when={props.work?.commits}>{(commits) => <CommitCount count={commits()} />}</Show>
+          <Show when={props.work?.edits}>
+            {(edits) => <span class="shrink-0">+ {plural(edits(), 'edit')}</span>}
+          </Show>
+        </span>
+      </Show>
+      <Show when={props.activity}>
+        {(activity) => <ActivityLine activity={activity()} id={props.id} />}
+      </Show>
+      <Provided point={UnderRow} input={{ conversation: props.id }} />
+      <FlightChildren id={props.id} />
+    </li>
+  )
+}
+
+function FlightChildren(props: { id: ConversationId }) {
+  const data = useData()
+  const [folds, setFolds] = useSidebarState<Record<string, string[]>>('folds', {})
+  const opened = () => folds()[props.id] ?? []
+  const quiet = (id: number) => {
+    const row = data.row(id)
+    if (!row || row.runState === 'error') return false
+    return (
+      !data.parked(parseConversationId(id)) &&
+      !conversationWait(
+        { id, kind: 'subagent', runState: row.runState, busy: data.underway(id) !== undefined },
+        data.logOf(id),
+        data.timers(),
+      )
+    )
+  }
+  const lines = createMemo(() =>
+    foldLines(
+      props.id,
+      (id) => data.subagents().get(parseConversationId(id)),
+      quiet,
+      new Set(opened()),
+    ),
+  )
+  const toggle = (key: string) => {
+    const keys = opened()
+    setFolds({
+      ...folds(),
+      [props.id]: keys.includes(key) ? keys.filter((each) => each !== key) : [...keys, key],
+    })
+  }
+  return (
+    <For each={lines()} keyed={(line) => (line.kind === 'row' ? line.id : earlierKey(line.parent))}>
+      {(line) => (
+        <>
+          <Show when={rowOf(line())}>
+            {(row) => (
+              <ChildRow
+                id={parseConversationId(row().id)}
+                depth={row().depth}
+                fold={row().fold}
+                onFold={() => toggle(String(row().id))}
+              />
+            )}
+          </Show>
+          <Show when={earlierOf(line())}>
+            {(earlier) => (
+              <EarlierLine
+                count={earlier().count}
+                open={earlier().open}
+                onToggle={() => toggle(earlierKey(earlier().parent))}
+              />
+            )}
+          </Show>
+        </>
+      )}
+    </For>
+  )
+}
+
+const rowOf = (line: FoldLine) => (line.kind === 'row' ? line : undefined)
+const earlierOf = (line: FoldLine) => (line.kind === 'earlier' ? line : undefined)
+
+export function EarlierLine(props: { count: number; open: boolean; onToggle: () => void }) {
+  return (
+    <Button
+      aria-expanded={props.open ? 'true' : 'false'}
+      aria-label={`${props.open ? 'Hide' : 'Show'} ${props.count} earlier finished subagents`}
+      class="mx-2 flex h-7 w-[calc(100%-1rem)] min-w-0 items-center justify-start gap-1.5 rounded-md pr-2 pl-5 text-left font-mono text-[0.6563rem] font-normal text-muted-foreground/70 outline-none hover:bg-sidebar-accent/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+      data-earlier-line
+      onClick={() => props.onToggle()}
+      size={null}
+      variant={null}
+    >
+      <ChevronRight
+        class={cn('-mx-0.5 size-3 shrink-0 transition-transform', props.open && 'rotate-90')}
+      />
+      <span class="min-w-0 flex-1 truncate pl-[18px]">{props.count} earlier</span>
+      <span class="shrink-0 text-[0.625rem] text-success">done</span>
+    </Button>
+  )
+}
+
+function useFlightWork(branches: () => readonly ConversationId[]) {
+  const data = useData()
+  const ready = createMemo(() =>
+    branches().filter((id) => data.index().items[id]?.state === 'ready'),
+  )
+  const moves = useEvents({ events: [Committed, SubmissionLanded], limit: EVENT_FEED_SIZE })
+  const reads = mapArray(ready, (id) => {
+    const workspace = () => data.index().items[id]
+    const moved = createMemo<number | undefined>(
+      (previous) =>
+        moves()?.find(({ data: event }) =>
+          'lander' in event
+            ? event.target === workspace()?.target
+            : event.branch === workspace()?.branch || event.branch === workspace()?.target,
+        )?.id ?? previous,
+    )
+    const stopped = createMemo<{ busy: boolean; count: number }>((previous) => {
+      const busy = data.busy(id)
+      return { busy, count: (previous?.count ?? 0) + Number(previous?.busy === true && !busy) }
+    })
+    const read = useAction(
+      ProgressAction,
+      { ids: [id] },
+      { conversation: ROOT, onError: keepLast, on: () => [moved(), stopped().count] },
+    )
+    return [id, read] as const
+  })
+  const byId = createMemo(() => new Map(reads().map(([id, read]) => [id, read.data()?.[0]])))
+  return (id: ConversationId) => workOf(data.index().items[id]?.branch, byId().get(id))
+}
+
+type ActivityStats = { turns: number; calls: number; cost: number; lastAt?: number }
+type Activity = ActivityStats & { workers: number }
+
+function useFlightActivity(branches: () => readonly ConversationId[]) {
+  const data = useData()
+  const below = (id: ConversationId): ConversationId[] =>
+    (data.subagents().get(id) ?? []).flatMap((child) => [child, ...below(child)])
+  const trees = createMemo(() => new Map(branches().map((id) => [id, below(id)])))
+  const keys = createMemo(() => {
+    const ids = [...trees()].flatMap(([id, children]) => [id, ...children])
+    return ids.length ? [ids.toSorted((a, b) => a - b).join(',')] : []
+  })
+  const moved = createMemo(() =>
+    [...trees()]
+      .flatMap(([id, children]) =>
+        [id, ...children].map((each) => {
+          const conversation = data.byConversation(each)
+          return `${each}:${conversation.busy}:${conversation.inputAt}:${conversation.answerAt}`
+        }),
+      )
+      .join(' '),
+  )
+  const anyBusy = createMemo(() => branches().some((id) => data.underway(id) !== undefined))
+  const reads = mapArray(keys, (key) =>
+    useAction(
+      ActivityAction,
+      { ids: key.split(',').map((id) => parseConversationId(Number(id))) },
+      {
+        conversation: ROOT,
+        onError: keepLast,
+        on: moved,
+        every: () => (anyBusy() ? 30_000 : undefined),
+      },
+    ),
+  )
+  const latest = createMemo<Record<string, ActivityStats> | undefined>(
+    (previous) => reads()[0]?.data() ?? previous,
+  )
+  return (id: ConversationId): Activity | undefined => {
+    const stats = latest()
+    const own = stats?.[id]
+    if (!own) return undefined
+    const children = trees().get(id) ?? []
+    const subtree = [own, ...children.flatMap((child) => stats[child] ?? [])]
+    return {
+      turns: own.turns,
+      calls: own.calls,
+      cost: subtree.reduce((sum, each) => sum + each.cost, 0),
+      lastAt: own.lastAt,
+      workers: children.filter((child) => data.busy(child)).length,
+    }
+  }
+}
+
+export function StandingFlights(props: {
+  name: string
+  ids: readonly ConversationId[]
+  onConclude: (id: ConversationId, conclude: boolean) => void
+}) {
+  const data = useData()
+  const attention = createMemo(
+    () =>
+      props.ids.filter((id) => {
+        const state = conversationState(data.facts(id), data.logOf(id), data.timers())
+        return state === 'waits' || state === 'failed'
+      }).length,
+  )
+  return (
+    <div class="ml-4 border-l border-border/60" data-standing-flights={props.name}>
+      <InFlight
+        badge={
+          <Show when={attention()}>
+            {(count) => (
+              <span
+                class="ml-auto rounded-full bg-amber-400/20 px-1.5 text-amber-700 tabular-nums dark:text-amber-300"
+                data-attention={count()}
+                title={count() === 1 ? '1 branch needs you' : `${count()} branches need you`}
+              >
+                {count()}
+              </span>
+            )}
+          </Show>
+        }
+        folded
+        id={`standing-${props.name}`}
+        ids={props.ids}
+        label="Branches"
+        name={`Branches of @${props.name}`}
+        onConclude={props.onConclude}
+      />
+    </div>
+  )
+}
+
+export function InFlight(props: {
+  ids: readonly ConversationId[]
+  onConclude: (id: ConversationId, conclude: boolean) => void
+  id?: string
+  label?: string
+  name?: string
+  folded?: boolean
+  badge?: JSX.Element
+}) {
+  const data = useData()
+  const runs = useDocOf(() => ROOT, RunsDoc)
+  const workOfId = useFlightWork(() => props.ids)
+  const activityOf = useFlightActivity(() => props.ids)
+  const reviewing = (id: ConversationId) =>
+    data.conversations().some((child) => {
+      if (
+        child.parentConversationId !== id ||
+        child.ownerTaskId === undefined ||
+        !data.busy(child.id)
+      )
+        return false
+      const agent = runs()?.[child.id]?.agent
+      return agent === 'reviewer'
+    })
+  return (
+    <Show when={props.ids.length > 0}>
+      <Section
+        badge={props.badge}
+        count={props.ids.length}
+        folded={props.folded}
+        id={props.id ?? 'in-flight'}
+        label={props.label ?? 'In flight'}
+        name={props.name}
+      >
+        <ul class="flex flex-col gap-0.5">
+          <For each={props.ids}>
+            {(id) => (
+              <PhasedFlightRow
+                id={id}
+                onConclude={(conclude) => props.onConclude(id, conclude)}
+                activity={activityOf(id)}
+                reviewing={reviewing(id)}
+                work={workOfId(id)}
+              />
+            )}
+          </For>
+        </ul>
+      </Section>
+    </Show>
+  )
+}
+
+const kinds = ['decision', 'fact', 'lesson', 'archive'] as const
+
+export function useMemorySummary() {
+  const memory = useDocOf(() => ROOT, MemoryDoc)
+  return createMemo(() => {
+    const memories = Object.values(memory()?.memories ?? {})
+    const counts = kinds
+      .map((kind) => {
+        const count = memories.filter((item) => item.kind === kind).length
+        return count ? plural(count, kind) : ''
+      })
+      .filter(Boolean)
+    return { total: memories.length, counts: counts.join(' · ') || 'none yet' }
+  })
+}

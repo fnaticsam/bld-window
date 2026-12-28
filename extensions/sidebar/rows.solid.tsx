@@ -1,0 +1,535 @@
+import type { ConversationId } from '@earendil-works/pi-durable'
+import {
+  CircleCheck,
+  CircleHelp,
+  ChevronRight,
+  CircleX,
+  Ellipsis,
+  FoldVertical,
+  GitBranch,
+  Pause,
+  Pencil,
+} from '@lucide/solid'
+import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js'
+import { Shimmer } from '@/components/ai/shimmer.solid.tsx'
+import { Button } from '@/components/ui/button.solid.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu.solid.tsx'
+import { Form } from '@/components/ui/form.solid.tsx'
+import { Input } from '@/components/ui/input.solid.tsx'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip.solid.tsx'
+import { api, cn, errorMessage, formatAgo, notify } from '@/sdk/solid'
+import type { Underway } from '../../lib/underway.shared.ts'
+import { RenameAction } from '../conversations/refs.ts'
+import { FeatureTag } from '../conversations/ui.solid.tsx'
+import { conversationState } from '../messages/ui.solid.tsx'
+import type { ConversationState } from '../messages/ui.solid.tsx'
+import { RunName } from '../subagents/ui.solid.tsx'
+import { referenceOnClick } from './reference-click.web.ts'
+import { compactConversation, shell, useData } from './state.solid.tsx'
+import type { SidebarConversation } from './state.solid.tsx'
+import { SummaryHistory } from './summaries.solid.tsx'
+
+const waitingTone = 'text-amber-700 dark:text-amber-300'
+const settled = {
+  waits: { label: 'Waits on you', word: 'Waits on you', tone: waitingTone, Icon: CircleHelp },
+  awaiting: { label: 'Waiting', word: 'Waiting', tone: 'text-brand', Icon: CircleHelp },
+  done: {
+    label: 'Done: its answer went to its parent',
+    word: 'Done',
+    tone: 'text-success',
+    Icon: CircleCheck,
+  },
+  failed: { label: 'Its latest run failed', word: 'Failed', tone: 'text-error', Icon: CircleX },
+  paused: {
+    label: 'Paused: its run continues on Play',
+    word: 'Paused',
+    tone: 'text-warning',
+    Icon: Pause,
+  },
+}
+export const settledState = (state: ConversationState) =>
+  settled[state as keyof typeof settled] as (typeof settled)[keyof typeof settled] | undefined
+
+export const workingLabels: Record<Underway, string> = {
+  self: 'Working',
+  below: 'Subagents working',
+  background: 'Background running',
+}
+export function Mark(props: {
+  id: ConversationId
+  working?: Underway
+  unseen?: boolean
+  state: ConversationState
+  wait?: string
+  inert?: boolean
+}) {
+  const known = () => (props.working ? undefined : settledState(props.state))
+  const label = () =>
+    props.working
+      ? workingLabels[props.working]
+      : ((props.state === 'awaiting' ? props.wait : undefined) ?? known()?.label ?? 'New answer')
+  const glyph = () => (
+    <Show
+      when={known()?.Icon}
+      keyed
+      fallback={
+        <span
+          class={cn('size-1.5 rounded-full bg-brand', props.working && 'animate-pulse-dot')}
+          data-status={props.working ? 'working' : 'idle'}
+        />
+      }
+    >
+      {(Icon) => <Icon class={props.state === 'paused' ? 'size-3' : 'size-3.5'} />}
+    </Show>
+  )
+  const tone = () =>
+    cn('flex items-center justify-center', known()?.tone ?? 'text-muted-foreground')
+  return (
+    <span class="flex size-3 shrink-0 items-center justify-center">
+      <Show when={props.working || props.unseen || known()}>
+        <Show
+          when={!props.inert}
+          fallback={
+            <span aria-hidden="true" class={tone()}>
+              {glyph()}
+            </span>
+          }
+        >
+          <Tooltip>
+            <TooltipTrigger
+              aria-label={`${label()} · row #${props.id}`}
+              class={cn('pointer-events-auto', tone())}
+              render={(trigger) => <span {...trigger} />}
+            >
+              {glyph()}
+            </TooltipTrigger>
+            <TooltipContent side="right">{label()}</TooltipContent>
+          </Tooltip>
+        </Show>
+      </Show>
+    </span>
+  )
+}
+
+export function useRename(id: () => ConversationId) {
+  const [editing, setEditing] = createSignal(false)
+  let row: HTMLButtonElement | undefined
+  let refocus = false
+  createEffect(editing, (open) => {
+    if (!open && refocus) {
+      refocus = false
+      row?.focus()
+    }
+  })
+  return {
+    editing,
+    begin: () => setEditing(true),
+    rowRef: (element: HTMLButtonElement) => {
+      row = element
+    },
+    finish: (value: string | undefined, keyboard: boolean) => {
+      refocus = keyboard
+      setEditing(false)
+      if (value !== undefined)
+        void api
+          .action(RenameAction, { id: id(), title: value.trim() })
+          .catch((error: unknown) => notify({ level: 'error', message: errorMessage(error) }))
+    },
+  }
+}
+
+export function RenameField(props: {
+  id: ConversationId
+  title?: string
+  class: string
+  finish: (value: string | undefined, keyboard: boolean) => void
+}) {
+  let input: HTMLInputElement | undefined
+  let finished = false
+  const finish = (value: string | undefined, keyboard: boolean) => {
+    if (finished) return
+    finished = true
+    props.finish(value, keyboard)
+  }
+  onSettled(() => {
+    input?.focus()
+  })
+  return (
+    <Form class="contents">
+      <Input
+        aria-label={`Edit title of #${props.id}`}
+        class={cn(
+          'font-sans focus-visible:border-input focus-visible:ring-1 focus-visible:ring-ring',
+          props.class,
+        )}
+        defaultValue={props.title ?? ''}
+        onBlur={(event) => {
+          if (
+            event.relatedTarget instanceof HTMLButtonElement &&
+            event.relatedTarget.form === event.currentTarget.form
+          )
+            return
+          finish(event.currentTarget.value, false)
+        }}
+        onFocus={(event) => event.currentTarget.select()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            finish(undefined, true)
+          }
+        }}
+        ref={(element) => {
+          input = element
+        }}
+      />
+      <Button
+        aria-label={`Save title of #${props.id}`}
+        class="sr-only"
+        tabindex={-1}
+        onClick={() => finish(input?.value, true)}
+        type="submit"
+      >
+        Save
+      </Button>
+    </Form>
+  )
+}
+
+export function Row(props: {
+  conversation: SidebarConversation
+  onConclude: (conclude: boolean) => void
+}) {
+  const data = useData()
+  const id = () => props.conversation.id
+  const rename = useRename(id)
+  const shown = () => id() === data.shownTop()
+  const draft = () => props.conversation.inputAt === undefined
+  const facts = createMemo(() => data.facts(id()))
+  const state = createMemo(() => conversationState(facts(), data.logOf(id()), data.timers()))
+  const wait = () => (state() === 'awaiting' ? data.labelOf(facts()) : undefined)
+  const working = () => (state() === 'working' ? data.underway(id()) : undefined)
+  const unseen = () => data.unseen(props.conversation) && !working()
+  const activity = () => data.row(id())?.activity
+  const feature = () => data.row(id())?.feature
+  const hasActivity = () => !!activity()
+  const latest = () => Math.max(props.conversation.inputAt ?? 0, props.conversation.answerAt ?? 0)
+  const hasMetadata = () => !!(feature() || props.conversation.workspace || latest() > 0 || wait())
+  const title = () =>
+    props.conversation.title ??
+    (draft() || props.conversation.workspace ? 'Untitled conversation' : `#${id()}`)
+  const mark = () => (
+    <Mark id={id()} state={state()} wait={wait()} unseen={unseen()} working={working()} />
+  )
+  return (
+    <div
+      class={cn(
+        'group relative mx-2 flex items-center rounded-md transition-colors',
+        hasActivity() ? 'h-[3.875rem]' : hasMetadata() ? 'h-12' : 'h-8',
+        shown() ? 'bg-sidebar-accent' : 'hover:bg-sidebar-accent/50',
+      )}
+      data-conversation={id()}
+      data-selected={shown() ? 'true' : undefined}
+      data-ui="sidebar-row"
+    >
+      <Show
+        when={!rename.editing()}
+        fallback={
+          <div class="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 pl-1.5">
+            {mark()}
+            <RenameField
+              class="h-6 min-w-0 flex-1 rounded-sm px-1.5 text-[0.8125rem]"
+              id={id()}
+              title={props.conversation.title}
+              finish={rename.finish}
+            />
+          </div>
+        }
+      >
+        <SummaryHistory
+          class="flex h-full min-w-0 flex-1 flex-col items-stretch justify-center gap-0 rounded-md pr-2 pl-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+          id={id()}
+          onOpen={(event) => {
+            if (!referenceOnClick(event, `#${id()}`)) shell.switchConversation(id())
+          }}
+          rowRef={rename.rowRef}
+          shown={shown()}
+          title={title()}
+        >
+          <span class="flex w-full min-w-0 items-center gap-1.5">
+            {mark()}
+            <span
+              class={cn(
+                'min-w-0 flex-1 truncate text-[0.8125rem]',
+                props.conversation.title || !draft()
+                  ? shown()
+                    ? 'text-foreground'
+                    : 'text-foreground/85'
+                  : 'text-muted-foreground',
+              )}
+              onDblClick={() => {
+                if (!draft()) rename.begin()
+              }}
+            >
+              <Show when={data.row(id())?.summaryStatus === 'pending'} fallback={title()}>
+                <Shimmer class="max-w-full truncate align-bottom">{title()}</Shimmer>
+              </Show>
+            </span>
+          </span>
+          <Show when={hasMetadata()}>
+            <span class="flex w-full items-center gap-2 pr-5 pl-[18px] font-mono text-[0.625rem] leading-4 text-muted-foreground">
+              <Show when={feature()}>{(tag) => <FeatureTag feature={tag()} />}</Show>
+              <Show when={wait()}>
+                {(label) => (
+                  <span class="min-w-0 truncate text-brand" title={label()}>
+                    {label()}
+                  </span>
+                )}
+              </Show>
+              <Show when={props.conversation.workspace}>
+                <span class="shrink-0" title="Isolated checkout">
+                  #{id()}
+                </span>
+              </Show>
+              <Show when={latest()}>
+                {(at) => (
+                  <span
+                    class="shrink-0 text-muted-foreground/80"
+                    title={new Date(at()).toLocaleString()}
+                  >
+                    {formatAgo(at(), data.now())}
+                  </span>
+                )}
+              </Show>
+            </span>
+          </Show>
+          <Show when={hasActivity()}>
+            <span class="flex w-full min-w-0 items-center gap-1 pr-5 pl-[18px] text-[0.6875rem] leading-4 text-muted-foreground/70">
+              <Show when={activity()}>{(text) => <span class="truncate">{text()}</span>}</Show>
+            </span>
+          </Show>
+        </SummaryHistory>
+        <Show when={!draft() || props.conversation.workspace}>
+          <RowMenu
+            concluded={data.hidden().has(id())}
+            conversation={props.conversation}
+            onConclude={props.onConclude}
+            onRename={rename.begin}
+          />
+        </Show>
+      </Show>
+    </div>
+  )
+}
+
+const menuTriggerClass =
+  'invisible absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none group-focus-within:visible group-hover:visible pointer-coarse:visible hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-open:visible data-open:bg-sidebar-accent data-open:text-foreground'
+
+type MenuProps = {
+  conversation: SidebarConversation
+  concluded?: boolean
+  onRename?: () => void
+  onConclude?: (conclude: boolean) => void
+}
+export function RowMenu(props: MenuProps) {
+  let trigger: HTMLButtonElement | undefined
+  let movedFocus = false
+  const act = (value: string) => {
+    movedFocus = value === 'rename'
+    switch (value) {
+      case 'rename':
+        props.onRename?.()
+        break
+      case 'compact':
+        compactConversation(props.conversation.id)
+        break
+      case 'conclude':
+        props.onConclude?.(!props.concluded)
+        break
+    }
+  }
+  return (
+    <DropdownMenu
+      modal={false}
+      onAction={act}
+      onOpenChange={(open) => {
+        if (open) movedFocus = false
+      }}
+    >
+      <DropdownMenuTrigger
+        aria-label={`Conversation actions for #${props.conversation.id}`}
+        class={menuTriggerClass}
+        ref={(element) => {
+          if (element instanceof HTMLButtonElement) trigger = element
+        }}
+      >
+        <Ellipsis class="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        class="w-44"
+        finalFocus={() => (movedFocus ? null : (trigger ?? null))}
+      >
+        <Show when={props.onRename}>
+          <DropdownMenuItem class="text-[0.7813rem]" value="rename">
+            <Pencil />
+            Rename
+          </DropdownMenuItem>
+        </Show>
+        <DropdownMenuItem
+          class="text-[0.7813rem]"
+          disabled={props.conversation.busy}
+          value="compact"
+        >
+          <FoldVertical />
+          Compact context
+        </DropdownMenuItem>
+        <Show when={props.onConclude}>
+          <DropdownMenuItem class="text-[0.7813rem]" value="conclude">
+            <CircleCheck />
+            {props.concluded ? 'Resume' : 'Conclude'}
+          </DropdownMenuItem>
+        </Show>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export function ChildRow(props: {
+  id: ConversationId
+  depth?: number
+  fold?: { count: number; open: boolean }
+  onFold?: () => void
+}) {
+  const data = useData()
+  const conversation = createMemo(() => data.byConversation(props.id))
+  const activity = () => data.row(props.id)?.activity
+  const state = createMemo(() =>
+    conversationState(
+      {
+        id: props.id,
+        kind: 'subagent',
+        runState: data.row(props.id)?.runState,
+        busy: data.underway(props.id) !== undefined,
+        parked: data.parked(props.id),
+      },
+      data.logOf(props.id),
+    ),
+  )
+  const working = () => state() === 'working'
+  const known = () => settledState(state())
+  const compact = () => props.depth !== undefined
+  const shown = () => data.shownId() === props.id
+  const title = () =>
+    compact()
+      ? [`${conversation().label ?? 'Agent'} · #${props.id}`, activity() ?? conversation().title]
+          .filter(Boolean)
+          .join('\n')
+      : conversation().title
+  return (
+    <div
+      class={cn(
+        'relative flex min-w-0 rounded-md text-left hover:bg-sidebar-accent/50',
+        compact()
+          ? 'mx-2 h-7 items-center gap-1.5 pr-2 font-mono text-[0.6563rem]'
+          : 'mx-1 flex-col gap-1 px-2 py-1.5',
+        shown() && 'bg-sidebar-accent',
+      )}
+      data-child-conversation={props.id}
+      data-selected={shown() ? 'true' : undefined}
+      data-ui="sidebar-row"
+      style={compact() ? { 'padding-left': `${20 + props.depth! * 12}px` } : undefined}
+    >
+      <Button
+        aria-current={shown() ? 'true' : undefined}
+        aria-label={`Open subagent #${props.id}`}
+        class="absolute inset-0 size-full rounded-md outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        onClick={(event) => {
+          if (!referenceOnClick(event, `#${props.id}`)) shell.switchConversation(props.id)
+        }}
+        size={null}
+        title={title()}
+        variant={null}
+      />
+      <div class="pointer-events-none relative flex w-full min-w-0 items-center gap-1.5">
+        <Show when={compact()}>
+          <Show
+            when={props.fold}
+            fallback={<span class="w-2 shrink-0 text-muted-foreground/40">└</span>}
+          >
+            {(fold) => (
+              <Button
+                aria-expanded={fold().open ? 'true' : 'false'}
+                aria-label={`${fold().open ? 'Hide' : 'Show'} ${fold().count} subagents of #${props.id}`}
+                class="pointer-events-auto -mx-1 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                data-fold={props.id}
+                onClick={() => props.onFold?.()}
+                size={null}
+                variant={null}
+              >
+                <ChevronRight
+                  class={cn('size-3 transition-transform', fold().open && 'rotate-90')}
+                />
+              </Button>
+            )}
+          </Show>
+        </Show>
+        <Mark
+          id={props.id}
+          inert
+          state={state()}
+          working={working() ? data.underway(props.id) : undefined}
+        />
+        <span
+          class={cn(
+            'min-w-0 flex-1 truncate',
+            compact() ? 'text-foreground/75' : 'font-mono text-[0.6563rem] text-foreground/80',
+          )}
+        >
+          <RunName id={props.id} label={conversation().label ?? (compact() ? 'agent' : 'Agent')} />
+          <Show when={compact()} fallback={<> · #{props.id}</>}>
+            <span class="text-muted-foreground/60"> #{props.id}</span>
+          </Show>
+        </span>
+        <Show when={props.fold && !props.fold.open && props.fold}>
+          {(fold) => (
+            <span class="shrink-0 text-[0.625rem] text-muted-foreground/60 tabular-nums">
+              +{fold().count}
+            </span>
+          )}
+        </Show>
+        <Show when={!compact() && conversation().workspace}>
+          <GitBranch aria-label="Isolated checkout" class="size-3 shrink-0 text-muted-foreground" />
+        </Show>
+        <span
+          class={cn(
+            'shrink-0 text-[0.625rem]',
+            working()
+              ? 'text-brand'
+              : (known()?.tone ??
+                  (compact() ? 'text-muted-foreground/70' : 'text-muted-foreground')),
+          )}
+        >
+          {compact()
+            ? working()
+              ? 'working'
+              : (known()?.word.toLowerCase() ?? 'idle')
+            : working()
+              ? 'Working'
+              : (known()?.word ?? 'Idle')}
+        </span>
+      </div>
+      <Show when={!compact()}>
+        <span class="pointer-events-none relative line-clamp-2 pl-[18px] text-[0.6875rem] leading-relaxed break-words text-muted-foreground">
+          {activity()
+            ? `${working() ? 'Last reply: ' : ''}${activity()}`
+            : (conversation().title ?? 'No reply yet')}
+        </span>
+      </Show>
+    </div>
+  )
+}

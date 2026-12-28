@@ -1,0 +1,71 @@
+/* The blocks of a lane that is starting: made ones stand, the one being made hops, the rest are only an outline. */
+[data-new-lane-stones] > li > i {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  color: var(--cockpit-resting);
+  transform-origin: bottom;
+  & [class*='text-'] {
+    color: inherit;
+  }
+}
+[data-new-lane-stones] > li:not([data-state='next']) > i {
+  border: 0;
+  background: var(--stone);
+  color: #fff;
+  animation: new-lane-drop 0.52s calc(var(--turn) * 60ms) both;
+}
+[data-new-lane-stones] > li[data-state='now'] > i {
+  animation:
+    new-lane-drop 0.52s calc(var(--turn) * 60ms) both,
+    new-lane-hop 1.8s 0.8s infinite;
+}
+[data-new-lane-line='moving'] svg {
+  transform-origin: bottom;
+  animation: new-lane-hop 1.8s infinite;
+}
+@keyframes new-lane-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-46px) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  48% {
+    opacity: 1;
+    transform: scale(1.14, 0.8);
+    animation-timing-function: ease-out;
+  }
+  70% {
+    transform: translateY(-6px) scale(0.97, 1.04);
+  }
+  88% {
+    transform: scale(1.04, 0.95);
+  }
+}
+@keyframes new-lane-hop {
+  8% {
+    transform: scale(1.08, 0.88);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  26% {
+    transform: translateY(-30%) rotate(6deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  40% {
+    transform: scale(1.1, 0.86);
+    animation-timing-function: ease-out;
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-new-lane-stones] > li > i:nth-child(n),
+  [data-new-lane-line] svg {
+    animation: none !important;
+  }
+}

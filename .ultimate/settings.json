@@ -1,0 +1,21 @@
+{
+  "modelFamilies": {
+    "assign": {
+      "preview": "fast"
+    }
+  },
+  "isolates": {
+    "worktree": {
+      "setup": ["pnpm install --frozen-lockfile --prefer-offline"]
+    }
+  },
+  "tester": {
+    "select": "pnpm --silent test:affected --list --json"
+  },
+  "lander": {
+    "checks": [
+      { "command": "pnpm check", "timeout": 120 },
+      { "command": "pnpm test:affected", "timeout": 900 }
+    ]
+  }
+}

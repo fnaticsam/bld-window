@@ -1,0 +1,344 @@
+import type { ConversationId, EntryRecord } from '@earendil-works/pi-durable'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import { createAssistantMessageEventStream } from '@earendil-works/pi-ai'
+import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import { expect, it, vi } from 'vitest'
+import { deadline } from '../../../lib/timers.shared.ts'
+import { onCommit } from '../../../lib/commits.ts'
+import { Branch, Branched } from '../api.ts'
+import { Goals, start } from '../../goal/server.ts'
+import { Summaries } from '../../conversations/summary.ts'
+import { Standing } from '../../subagents/api.ts'
+import { defineExtension } from '@earendil-works/pi-durable'
+import { context } from '../../../server/harness.ts'
+import { Metadata } from '../../../server/metadata.ts'
+import { emit, EventLog } from '../../../server/events.ts'
+import type { HistoryResponse } from '../../../shared/protocol.ts'
+import { notices, until } from '../../../test/helpers.ts'
+import {
+  ask,
+  branchFrom,
+  fixture,
+  image,
+  said,
+  second,
+  section,
+  servers,
+  settled,
+  textOf,
+} from './lineage-fixture.ts'
+import type { Server } from './lineage-fixture.ts'
+
+it('branches a conversation: a fresh context with its prompt, the fork point readable, and a marker in the source', async () => {
+  const { server, requests } = await fixture()
+  await server.harness.commit(async (tx) => {
+    await start(tx, server.root.id, 'Root work', 0)
+  }, context)
+  const source = await second(server)
+  await ask(server, source.id, 'We decided on blue buttons')
+  const publications: import('@earendil-works/pi-durable').CommitPublication[] = []
+  const stop = onCommit(server.harness, (publication) => publications.push(publication))
+  const first = await branchFrom(server, {
+    from: source.id,
+    prompt: 'Add notes between conversations',
+  })
+  stop()
+  const creation = publications.find((publication) =>
+    publication.changes.some(
+      (change) => change.type === 'conversation' && change.value.id === first,
+    ),
+  )!
+  expect(
+    creation.changes.find(
+      (change) =>
+        change.type === 'document' &&
+        change.conversationId === first &&
+        change.record.kind === Metadata.definition.kind,
+    ),
+  ).toMatchObject({ value: { title: 'Add notes between conversations' } })
+  // The creation commit carries the `lineage.branched` event; conversations react to it.
+  expect(
+    creation.changes.some(
+      (change) => change.type === 'entry' && change.value.kind === Branched.kind,
+    ),
+  ).toBe(true)
+  await settled(server, first)
+  expect((await server.harness.snapshot(Summaries, first, context))?.generatedTitle).toBe(
+    'Add notes between conversations',
+  )
+
+  // The branch's context starts fresh at the fork: only its prompt with the image, once.
+  const at = (await server.harness.snapshot(Branch, first, context))!.branch!.at
+  expect((await server.harness.snapshot(Branch, first, context))?.branch).toEqual({
+    from: source.id,
+    at,
+    intent: 'Add notes between conversations',
+  })
+  const later = await branchFrom(server, {
+    from: source.id,
+    prompt: 'Look at this',
+    images: [{ data: image.data, mimeType: image.mimeType }],
+  })
+  await settled(server, later)
+  const request = requests.find(
+    (messages) =>
+      textOf(messages.findLast((message) => message.role === 'user')?.content) === 'Look at this',
+  )!
+  expect(said(request).map(([, text]) => text)).toEqual([
+    `You are conversation #${later}.`,
+    'Look at this',
+  ])
+  expect(request.findLast((message) => message.role === 'user')!.content).toEqual([
+    { type: 'text', text: 'Look at this' },
+    image,
+  ])
+
+  // The source keeps display-only markers its model never sees, with the image count but not the image.
+  const markers = (
+    await (await server.harness.conversation(source.id, context))!.context(context)
+  ).entries.filter((entry) => entry.kind === 'lineage.branched')
+  expect(markers.map((entry) => [entry.data, entry.model])).toEqual([
+    [{ branch: first, at, intent: 'Add notes between conversations' }, undefined],
+    [{ branch: later, at: markers[0].id, intent: 'Look at this', images: 1 }, undefined],
+  ])
+
+  // History pages from the branch back into the entries it inherited.
+  const view = await (await server.harness.conversation(later, context))!.context(context)
+  const history = (await (
+    await fetch(
+      `${server.url}/api/conversations/${later}/history?before=${view.entries.at(-1)!.id}`,
+    )
+  ).json()) as HistoryResponse
+  expect(
+    history.entries.some(
+      (entry: EntryRecord) => entry.conversationId === source.id && entry.id === at,
+    ),
+  ).toBe(true)
+
+  // A branch learns where its context comes from; other conversations get no section.
+  const lineage = await section(server, first)
+  expect(lineage).toContain(
+    `Branched from #${source.id} at entry ${at}. Your task is the handoff #${source.id} wrote you`,
+  )
+  expect(lineage).not.toContain('Add notes between conversations')
+  expect(await section(server, source.id)).toBeUndefined()
+})
+
+it('starts a branch without the goal of the conversation it forks', async () => {
+  const { server, requests } = await fixture()
+  const parent = await branchFrom(server, { from: 1, prompt: 'Parent work' })
+  await settled(server, parent)
+  await server.harness.commit(async (tx) => void (await start(tx, parent, 'Root work', 0)), context)
+  const child = await branchFrom(server, { from: parent, prompt: 'Child work' })
+  await settled(server, child)
+  expect((await server.harness.snapshot(Goals, child, context))?.goals ?? []).toEqual([])
+  expect((await server.harness.snapshot(Goals, parent, context))?.goals).toHaveLength(1)
+  const texts = requests.at(-1)!.map((message) => textOf(message.content))
+  expect(texts.some((text) => text.includes('Root work'))).toBe(false)
+})
+
+it('a late branched reaction leaves the title a branch chose since', async () => {
+  const { server } = await fixture()
+  const id = await branchFrom(server, { from: 1, prompt: 'Polish the sidebar' })
+  await settled(server, id)
+  await server.harness.commit(async (tx) => {
+    delete (await tx.doc(Summaries, id)).generatedTitle
+    ;(await tx.doc(Metadata, id)).title = 'Renamed sidebar'
+  }, context)
+  // As if the reaction came late: lineage's naming runs now, after the rename.
+  const at = (await server.harness.snapshot(Branch, id, context))!.branch!.at
+  const late = await server.harness.commit(
+    (tx) => emit(tx, Branched, { id, from: 1 as ConversationId, at, intent: 'Polish the sidebar' }),
+    context,
+  )
+  await until(
+    async () =>
+      (await server.harness.snapshot(EventLog, ROOT_CONVERSATION_ID, context))!.cursors[
+        'lineage/named'
+      ] >= late.id,
+  )
+  expect((await server.harness.snapshot(Summaries, id, context))?.generatedTitle).toBeUndefined()
+  expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('Renamed sidebar')
+})
+
+it('a given title names the branch and keeps it like a rename', async () => {
+  const { server } = await fixture()
+  const prompt =
+    `Size: small, clear change.\n\n${'Every detail of the plan goes here. '.repeat(20)}`.trim()
+  const id = await branchFrom(server, { from: 1, prompt, title: '  Branch\n titles  ' })
+  await settled(server, id)
+  expect((await server.harness.snapshot(Branch, id, context))?.branch?.intent).toBe(prompt)
+  expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('Branch titles')
+  // A long title is cut at 60 characters, a missing one is the prompt's first 80.
+  const long = await branchFrom(server, { from: 1, prompt: 'Work', title: 'x'.repeat(70) })
+  expect((await server.harness.snapshot(Metadata, long, context))?.title).toBe(`${'x'.repeat(59)}…`)
+  const untitled = await branchFrom(server, { from: 1, prompt: 'y'.repeat(90) })
+  expect((await server.harness.snapshot(Metadata, untitled, context))?.title).toBe(
+    `${'y'.repeat(79)}…`,
+  )
+  // Naming runs in order: once the untitled branch's title is marked generated, the given one was left unmarked, so a
+  // summary keeps it like a rename.
+  await until(
+    async () =>
+      (await server.harness.snapshot(Summaries, untitled, context))?.generatedTitle ===
+      `${'y'.repeat(79)}…`,
+  )
+  expect((await server.harness.snapshot(Summaries, id, context))?.generatedTitle).toBeUndefined()
+})
+
+it('delivers a branch’s prompt once when the process stops before it is submitted', async () => {
+  const { server, home } = await fixture()
+  // Without the submit task's definition the task waits, as if the process went down right after creating the branch.
+  const conversations = server.host.registry.snapshot().extension('conversations')!
+  server.host.registry.install(
+    defineExtension({
+      ...conversations,
+      tasks: conversations.tasks!.filter((task) => task.definition.name !== 'conversations.submit'),
+    }),
+  )
+  const id = await branchFrom(server, { from: 1, prompt: 'Survive a crash', isolated: false })
+  const prompts = (target: Server) =>
+    target.harness.commit(
+      async (tx) =>
+        (await tx.scanTasks({ conversationId: id, kind: 'conversations.submit' }, 10)).items,
+      context,
+    )
+  expect((await prompts(server)).map((task) => [task.input, task.state.status])).toEqual([
+    [
+      { draft: { type: 'input', content: 'Survive a crash', requestId: 'lineage:prompt' } },
+      'pending',
+    ],
+  ])
+  expect(
+    (await (await server.harness.conversation(id, context))!.context(context)).entries.filter(
+      (entry) => entry.conversationId === id && entry.kind !== 'pi.reset',
+    ),
+  ).toEqual([])
+  await server.close()
+  servers.splice(servers.indexOf(server), 1)
+
+  const { server: reopened } = await fixture(home)
+  await until(async () => (await prompts(reopened))[0].state.status === 'terminal')
+  const conversation = await settled(reopened, id)
+  // A rerun of the delivery finds the submitted input by its request id.
+  await conversation.submit(
+    { type: 'input', content: 'Survive a crash', requestId: 'lineage:prompt' },
+    context,
+  )
+  await conversation.waitForIdle(context)
+  expect(said((await conversation.context(context)).messages)).toEqual([
+    ['user', `You are conversation #${id}.`],
+    ['user', 'Survive a crash'],
+    ['assistant', 'echo Survive a crash'],
+  ])
+})
+
+it('defaults a branch to its source’s configuration', async () => {
+  const { server } = await fixture()
+  const model = { provider: 'faux', modelId: 'faux-1' }
+  const other = await server.harness.createConversation(
+    { ownership: { kind: 'ownerless' }, agent: { model, thinkingLevel: 'high' } },
+    context,
+  )
+  // Without a choice, the branch keeps its source's configuration while its model has a login here.
+  const agentOf = async (id: ConversationId) =>
+    (await server.harness.conversation(id, context))!.agent(context)
+  const followed = await branchFrom(server, { from: other.id, prompt: 'Follow B', isolated: false })
+  expect(await agentOf(followed)).toMatchObject({ model, thinkingLevel: 'high' })
+  await settled(server, followed)
+})
+
+async function fillContext(server: Server, id: ConversationId) {
+  await server.harness.commit(async (tx) => {
+    for (let n = 0; n < 8; n++)
+      await tx.appendEntry(id, {
+        kind: 'pi.user',
+        model: [{ role: 'user', content: `Part ${n} ${'word '.repeat(4000)}`, timestamp: n }],
+      })
+  }, context)
+}
+
+it('keeps the focused summary when the model is still writing after five minutes', async () => {
+  const { server } = await fixture()
+  const conversation = await second(server)
+  await fillContext(server, conversation.id)
+  const stream = createAssistantMessageEventStream()
+  const opened = Promise.withResolvers<AbortSignal>()
+  const provider = vi
+    .spyOn(server.host.faux!.provider, 'streamSimple')
+    .mockImplementationOnce((_model, _context, options) => {
+      opened.resolve(options!.signal!)
+      return stream
+    })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const controller = new AbortController()
+    deadline(ms, () => controller.abort())
+    return controller.signal
+  })
+  try {
+    const task = await conversation.compact(undefined, context)
+    const signal = await opened.promise
+    const partial = fauxAssistantMessage('')
+    stream.push({ type: 'start', partial })
+    await vi.advanceTimersByTimeAsync(240_000)
+    stream.push({ type: 'text_delta', contentIndex: 0, delta: 'Work', partial })
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(signal.aborted).toBe(false)
+    stream.push({ type: 'done', reason: 'stop', message: fauxAssistantMessage('Work in progress') })
+    await server.harness.waitForTask(task, context)
+    const summary = (await conversation.context(context)).entries[0]
+    expect(textOf(summary.model?.[0]?.content)).toContain('Work in progress')
+  } finally {
+    stream.end(fauxAssistantMessage('Closed'))
+    timeout.mockRestore()
+    provider.mockRestore()
+    vi.useRealTimers()
+  }
+})
+
+it.each([
+  [
+    'aborts',
+    fauxAssistantMessage('', { stopReason: 'aborted', errorMessage: 'Request was aborted' }),
+  ],
+  ['returns no text', fauxAssistantMessage('  ')],
+  [
+    'mixes text with a tool call',
+    fauxAssistantMessage([{ type: 'text', text: 'Partial summary' }, fauxToolCall('check', {})]),
+  ],
+] as const)(
+  'keeps a recovered summary out of the Inbox when the first request %s',
+  async (_, first) => {
+    const { server } = await fixture()
+    const conversation = await second(server)
+    await fillContext(server, conversation.id)
+    server.host.faux!.setResponses([first, fauxAssistantMessage('Recovered summary')])
+    const task = await conversation.compact(undefined, context)
+    await server.harness.waitForTask(task, context)
+    const summary = (await conversation.context(context)).entries[0]
+    expect(textOf(summary.model?.[0]?.content)).toContain('Recovered summary')
+    expect((await notices(server)).filter((n) => n.message.includes(`task #${task} `))).toEqual([])
+  },
+)
+
+it('compacts @ultimate and a branch each with its own focus', async () => {
+  const { server, condensedMaxTokens } = await fixture()
+  const ultimate = await second(server)
+  await server.harness.commit(async (tx) => {
+    ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = ultimate.id
+  }, context)
+  const branch = await branchFrom(server, { from: ultimate.id, prompt: 'Work', isolated: false })
+  await settled(server, branch)
+
+  for (const id of [ultimate.id, branch]) await fillContext(server, id)
+  const compacted = async (id: ConversationId) => {
+    const conversation = (await server.harness.conversation(id, context))!
+    await server.harness.waitForTask(await conversation.compact(undefined, context), context)
+    return textOf((await conversation.context(context)).entries[0].model?.[0]?.content)
+  }
+  expect(await compacted(ultimate.id)).toContain('LINEAGE SUMMARY of This is @ultimate')
+  expect(await compacted(branch)).toContain('LINEAGE SUMMARY of This is a branch')
+  // Each summary gets the model's output limit (16,384 on the faux model), which adaptive thinking shares, not 8,192.
+  expect(new Set(condensedMaxTokens)).toEqual(new Set([server.host.faux!.getModel().maxTokens]))
+})

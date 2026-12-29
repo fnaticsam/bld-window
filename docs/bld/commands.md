@@ -1,14 +1,13 @@
 # Outside commands
 
-The window reads some things through commands that are **not in this repository**. The separate program `bld` brings the
-main ones, and `bld setup` writes their settings; it sets up Claude Code and Ultimate, Codex comes later. The rest you would write yourself. Without a command, its part of the
-page is missing or says that it is not set up, and everything else keeps working.
+The window reads some things through commands that are **not in this repository**. `bld` brings the main ones.
+`bld setup` writes their settings for Claude Code and the built-in Pi Durable agents. Codex comes later. You can write the remaining commands yourself. Without a command, its part of the page is missing or says that it is not set up. Everything else keeps working.
 
 | Command                                     | Setting, under `cockpit`                                | Needed for                                                 | In `bld` | Without it                               |
 | ------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- | -------- | ---------------------------------------- |
-| [Lane list](#lane-list)                     | `laneList`, else `~/.local/bin/fleet-lanes`             | Claude Code and Codex lanes                                | yes      | Only Ultimate lanes show                 |
+| [Lane list](#lane-list)                     | `laneList`, else `~/.local/bin/fleet-lanes`             | Claude Code and Codex lanes                                | yes      | Only Pi Durable agents show                 |
 | [`bld`](#bld)                               | `bld`                                                   | The Messages page, and why something is off                | yes      | No Messages page                         |
-| [Question command](#question-command)       | `laneQuestion`, else `~/.local/bin/lane-question`       | Questions agents put in the Inbox                          | yes      | The Inbox shows Ultimate's own questions |
+| [Question command](#question-command)       | `laneQuestion`, else `~/.local/bin/lane-question`       | Questions agents put in the Inbox                          | yes      | The Inbox shows questions from Pi Durable agents |
 | [Message command](#message-command)         | `laneMessage`                                           | Writing to Claude Code and Codex, answering their terminal | yes      | Those chats are read only                |
 | [Chat reader](#chat-reader)                 | `laneChat`                                              | Reading chats on another computer                          | yes      | They are read over ssh                   |
 | [`lane-close`](#lane-close)                 | beside the message command                              | Closing and reopening a lane                               | no       | Close it in its terminal                 |
@@ -79,7 +78,7 @@ from the environment.
   reading is old. Another host in it counts as not answering while any host is not in it.
 - `project` is looked up in the `lanes` of the places in `cockpit.places`. A lane no place names shows under **Other**.
 - `agent` is `claude`, `codex` or `ultimate`. `state` is `working`, `waiting`, `blocked`, `idle` or `offline`. Leave out
-  each project's own Ultimate: the window has it from `ultimate` in `cockpit.places`.
+  each project's own Pi Durable agent: the window has it from `ultimate` in `cockpit.places`.
 - `session_id` is Claude Code's full session ID and `pid` the process that runs it. With both, the window opens that chat
   if Claude Code's own record names the same two and the process still has the start time in that record. On a Mac, a
   session inside tmux opens only this way.
@@ -99,7 +98,7 @@ shows. Each call has 10 seconds and must end with exit code 0.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `messages --json` | `{"v":1,"messages":[…]}`, the messages between lanes, newest first                                                            |
 | `health --json`   | `{"v":1,"parts":[…]}`: `part` (`lanes`, `messages`, `answers`), `state` (`working`, `off`, `broken`), `text` and `fix`        |
-| `lanes --json`    | a bare list, used only to find each place's own Ultimate: `agent`, `state`, `folder`, `name`, `port`. It is not the lane list |
+| `lanes --json`    | a bare list, used only to find each place's own Pi Durable agent: `agent`, `state`, `folder`, `name`, `port`. It is not the lane list |
 
 A Mac also needs `bld phone pair` and `bld phone verify`; see [On a Mac](#on-a-mac).
 
@@ -125,7 +124,7 @@ or 2 for a refusal that is still JSON, such as `{"error":"invalid_request"}`; 15
 the closed key with `{"error":"key_closed"}`. `{"error":"key_conflict"}` means that the key came with another answer before.
 A card that takes no answer here may say why in `terminal_only`, as under [Message command](#message-command).
 `askOf` in `ledger.ts` lists the fields of a card. With `bld`, agents ask with `bld ask`, and you switch
-answering on in a terminal with `bld answers on`. That switch is for Claude Code; Ultimate has none, so a device you let in
+answering on in a terminal with `bld answers on`. That switch is for Claude Code; Pi Durable agents have none, so a device you let in
 can answer its agents, write to them and pause them at once.
 
 ## Message command
@@ -192,7 +191,7 @@ Read by `extensions/cockpit-models/fleet.ts`. Off until it is set:
 { "cockpit": { "accounts": { "command": "/home/you/bin/my-accounts", "project": "my-app" } } }
 ```
 
-`project` is the `id` of the place whose own Ultimate the command switches too. Every call ends with `--json`.
+`project` is the `id` of the place whose own Pi Durable agent the command switches too. Every call ends with `--json`.
 
 | Call                                                                                                          | Answer                                                        | Time   |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------ |

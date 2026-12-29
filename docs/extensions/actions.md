@@ -2,7 +2,7 @@
 
 Part of the [extension guide](../../extensions/README.md).
 
-A web facet runs in the browser; its server facet runs in Ultimate's Node process, next to the project's files, its
+A web facet runs in the browser; its server facet runs in the window's Node process, next to the project's files, its
 command-line tools, and the network. Actions connect the two: `server.ts` exports `actions`, plain async functions, and
 the UI calls them through a typed ref, JSON in and JSON out.
 
@@ -46,7 +46,7 @@ An action is `(args, ctx)`; `ctx` has:
 | `uiChanged(tx, { key, value?, previous? })` | For an action that changes stored state a control shows (a switch, a choice): records a `ui.changed` event in the commit `tx` that makes the write, by who made the call (an agent's call on the server is `agent`; a page's call carries its claimed `source` and device, a label and not a permission). Records nothing for an unchanged value or an `app` write; values other than a boolean, a number or null read `"[value]"`.                                                                                         |
 | `host`                                      | The extension host: `projectRoot`, `ultimateRoot`, `system()`, `uiState(context)`, `harness()`, and more (see `AGENTS.md`).                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-The `ActionContext` import is type-only. The path above is right for `.ultimate/extensions/<name>/` in Ultimate's clone
+The `ActionContext` import is type-only. The path above is right for `.ultimate/extensions/<name>/` in the window checkout
 (built-ins use `../../server/actions.ts`); in another project the path does not resolve and the import is erased, so it
 runs either way (`scripts/check-extension.ts` reports it there; type `ctx` by hand or leave the import out). A project extension can keep its refs in `web.solid.tsx`, from `@/sdk/solid`; built-ins keep them in `refs.ts` and
 check their handlers against them with `implementAction` (see [contracts](contracts.md#the-browser-side-refsts-and-uisolidtsx)).

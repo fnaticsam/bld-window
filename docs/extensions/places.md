@@ -2,12 +2,12 @@
 
 Part of the [extension guide](../../extensions/README.md).
 
-Ultimate looks for extension folders in three places. When two have the same folder name, the later place wins and
+The window looks for extension folders in three places. When two have the same folder name, the later place wins and
 replaces the whole extension, both facets:
 
 | Source    | Folder                            | For                                                                |
 | --------- | --------------------------------- | ------------------------------------------------------------------ |
-| `builtin` | `extensions/` in Ultimate's clone | Ultimate's own features, shipped with it                           |
+| `builtin` | `extensions/` in the window checkout | features shipped with the window                           |
 | `user`    | `~/.ultimate/extensions/`         | Your additions, in every project                                   |
 | `project` | `<project>/.ultimate/extensions/` | One project's tools and apps, committed with the project; wins all |
 
@@ -33,24 +33,24 @@ The `parallel` web tools read their key from `secrets`. Secrets are user-global,
 
 A server facet may export `secrets: { name: string; description: string; url?: string; provider?: string }[]`, or a function of its host returning (a promise of) that list, called at each install; with `reloadOnSettings` it follows the facet's settings (mcp declares its `${NAME}` placeholders this way). Names must match `^[A-Z][A-Z0-9_]*$`, descriptions must be non-empty, and optional URLs must use http(s). `provider` names a model provider whose configured auth stands in for the secret: the setup check stops reporting it missing once that provider has auth (for `openai`, only while it points at OpenAI's own endpoint). Installed declarations appear in `ExtensionInfo.server.secrets` and the Secrets panel; values never appear in extension info. Other server facets read values with `readSecret(userHome, name)` from `lib/secrets.ts`; only the secrets extension writes them.
 
-The `tailscale` built-in, once enabled, exposes Ultimate to your own Tailscale login; only user settings set its allowlist. See [tailscale](../../extensions/tailscale/README.md) for stable project URLs and owner-login admission.
+The `tailscale` built-in, once enabled, exposes the window to your own Tailscale login; only user settings set its allowlist. See [tailscale](../../extensions/tailscale/README.md) for stable project URLs and owner-login admission.
 
 ## Projects, agents and skills
 
-The project is the directory Ultimate was started in (`ultimate [dir]`); the Extensions panel lists every extension with its
+The project is the directory the window was started in (`ultimate [dir]`); the Extensions panel lists every extension with its
 source; the building-blocks prompt names the clone root. Put a project's app in its `.ultimate/extensions/<name>/`. When the
-project is Ultimate itself, that is `.ultimate/extensions/` in the clone, not `extensions/`, which holds the built-ins.
+project is the window checkout, that is `.ultimate/extensions/` in the clone, not `extensions/`, which holds the built-ins.
 
 Extensions outside the clone import exactly what built-ins import (`@/sdk/solid`, `@/components/…`,
-`@lucide/solid`, any package installed in the clone): Ultimate resolves those from its clone, and Tailwind picks up their
+`@lucide/solid`, any package installed in the clone): the window resolves those from its checkout, and Tailwind picks up their
 classes. In the clone, `pnpm check` type-checks and lints `extensions/` and `.ultimate/extensions/`. Elsewhere,
 `node <clone>/scripts/check-extension.ts [folder…]` type-checks them against the clone (default: the current project's
 `.ultimate/extensions/*`; pass a user extension's folder to check it) and writes nothing into the clone or the project.
 Never copy an extension into the clone to check it: the running host would load it.
 
-### Ultimate's public modules: `@ultimate/`
+### Public modules: `@ultimate/`
 
-Any extension, built-in, user or project, imports Ultimate's shared code by one name, `@ultimate/`, and only these
+Any extension, built-in, user or project, imports the window's shared code by one name, `@ultimate/`, and only these
 files: `lib/**` helpers, `shared/extension-api.ts` (`actionRef`, `docRef`), the `ExtensionHost` type from
 `server/extensions.ts`, and another extension's contracts (`api.ts`, `refs.ts`, `ui.solid.tsx`). Anything else under
 `@ultimate/` fails the type check, `check-extension`, the browser build and the server load with a message listing

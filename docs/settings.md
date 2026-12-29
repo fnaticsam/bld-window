@@ -14,11 +14,11 @@ ahead of the request. Codemode's `ultimate.system()` lists skills with their sco
 `SKILL.md` shows as `skill <name>` in the transcript. Personal instructions load from `~/.ultimate/AGENTS.md`
 (or `CLAUDE.md`) ahead of the project's. Pi's own `~/.pi/agent/skills/` and `~/.pi/agent/AGENTS.md` and the shared
 `~/.agents/skills/` are not read: they belong to other agents, so link a skill into `~/.ultimate/skills/` to use it here.
-Built-ins are on by default, including `messages` (durable agent messages, @ultimate's messages to you and the answer cards of its questions), `lineage` (branches, the project memory and compaction) and `update` (tells you when the Ultimate clone is behind `origin`, checked hourly). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `parallel` (web tools; a Parallel API key), `tailscale` (remote access; Tailscale on this machine), `classify` (Jev typed judgments; a Jev key), `sounds` (notification sounds), `push`, `showme` (preview walkthroughs and the tester) `video` (`watch_video`; a ChatGPT/Codex login or OpenAI key) and the `cockpit` folders (one window on work led by several harnesses; places in the project's settings, `extensions/cockpit/README.md`). A default-off built-in that an enabled extension `requires` turns on with it, unless settings name it. `recall` (project memories recalled for @ultimate's messages) is on but idle until `classify` is. Settings → Extensions turns them on. Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
+Built-ins are on by default, including `messages` (durable agent messages, @ultimate's messages to you and the answer cards of its questions), `lineage` (branches, the project memory and compaction) and `update` (checks the window checkout against its Git `origin` hourly). The ones that need something of their own ship installed but off (`defaultOff` in `shared/extension-api.ts`): `cloud` (backups; your own backup Worker), `parallel` (web tools; a Parallel API key), `tailscale` (remote access; Tailscale on this machine), `classify` (Jev typed judgments; a Jev key), `sounds` (notification sounds), `push`, `showme` (preview walkthroughs and the tester) `video` (`watch_video`; a ChatGPT/Codex login or OpenAI key) and the `cockpit` folders (one window on work led by several harnesses; places in the project's settings, `extensions/cockpit/README.md`). A default-off built-in that an enabled extension `requires` turns on with it, unless settings name it. `recall` (project memories recalled for @ultimate's messages) is on but idle until `classify` is. Settings → Extensions turns them on. Settings layer defaults, `~/.ultimate/settings.json`, then `<project>/.ultimate/settings.json`:
 `extensions.enable` and `extensions.disable` are name arrays, later layers win, and changes apply live without a
 restart. User/project extension folders are on by default too; `disable` turns off any extension outside the core
 tier, while a core-tier name (`onboarding`, `subagents`, `lineage`, …) is ignored with a notice. Unknown names
-produce a notice. To skip onboarding on a machine whose user knows Ultimate, set `"onboarding": false` in
+produce a notice. To skip onboarding on a machine whose user knows the window, set `"onboarding": false` in
 `~/.ultimate/settings.json` (user settings only): no Get ready, while ⌘K Get ready… stays available. Model families (⌘K Model families…, `extensions/models/README.md`) are kept per project in
 `~/.ultimate/model-families.json`, with the first saved ones as the start for projects without their own; `modelFamilies` in
 `~/.ultimate/settings.json` (same shape) sits under both, the user's default for every project on the machine; a
@@ -27,7 +27,7 @@ summaries family's model, by default the tiny family's `openai-codex/gpt-6-luna:
 pins the model for automatic titles, summaries and reply summaries. Set it in either file or with
 the "Summary model…" command, and it applies to the next request. `update.channel` (`"stable"` or `"nightly"`, user
 settings only, default `"stable"`) chooses whether the `update` extension tracks the latest CalVer (`vYYYY.M.PATCH`)
-release tag merged into `origin/<default>` or `origin/<default>` directly; self-hosted Ultimate dev checkouts always
+release tag merged into `origin/<default>` or `origin/<default>` directly; self-hosted window development checkouts always
 track `origin/<default>` (`extensions/update/README.md`). `fastModels` (`["openai-codex/<id>", …]`, or `openai/`; project over
 user) runs those models on the priority tier through the `fast` extension, at a higher usage rate. `instance.model`
 (`"provider/id"`, project over user, default the previews family's model, the fast family's `openai-codex/gpt-6.1-sol`; `null` turns it off) is the one model every
@@ -36,7 +36,7 @@ agent in a preview (`instance start`) runs on, fast tier included; see `extensio
 the bash tool (foreground and background), previews, and lander checks when the service runs with a delegated
 cgroup (`Delegate=yes`, `DelegateSubgroup=core`, as `pnpm setup:machine` writes it): each process group gets its own
 cgroup under `work/`, which the kernel kills as a whole when `work/` runs out, so the core keeps running. Read at start.
-`remotes` (user settings only, `{ "<machine>": { "<project>": "<url>" } }`) names other machines' Ultimate instances,
+`remotes` (user settings only, `{ "<machine>": { "<project>": "<url>" } }`) names window instances on other machines,
 for example `{ "laptop": { "my-app": "https://laptop.tail1234.ts.net:4747" } }`: codemode's `{ project }` reads and
 `message {to: 'project:<name>'}` reach a project on another machine at that URL (its Tailscale Serve address; the caller's tailnet login
 must be in its `tailscale.allow`). The projects rail lists every machine named there with all its running projects,

@@ -3,7 +3,7 @@
 Part of the [extension guide](../../extensions/README.md).
 
 - Use the Solid kit first: `@/components/ui/<name>.solid.tsx` (button, checkbox, collapsible, command, dialog,
-  dropdown-menu, kbd, popover, switch, tooltip). It wraps ui-sdk with Ultimate's theme. Read the `solid-ui` skill
+  dropdown-menu, kbd, popover, switch, tooltip). It wraps ui-sdk with the window theme. Read the `solid-ui` skill
   before adding a control the kit doesn't have. Use `@lucide/solid` for icons.
 - Style with Tailwind utilities and the theme tokens: `bg-background`, `bg-card`, `bg-muted`, `bg-terminal`,
   `text-foreground`, `text-muted-foreground`, `border-border`, `text-brand` (the one accent), `text-success`,

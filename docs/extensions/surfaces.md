@@ -42,7 +42,7 @@ The contribution:
 ## Layout
 
 The host renders the surface inside a column that fills the window (`flex h-dvh flex-col`), under its title bar: the
-brand, the project, the surfaces, and the palette button (none when Ultimate is embedded in an iframe).
+brand, the project, the surfaces, and the palette button (none when the window is embedded in an iframe).
 Compose the surface top to bottom, and make the middle row `flex min-h-0 flex-1` so it takes the rest and scrolls
 inside, not the page:
 
@@ -78,7 +78,7 @@ and the Agent surface is nothing but these.
 | `<Panels />`                              | The right panel with every extension's panel tabs, toggled with `mod+alt+b`. Drag its left edge to resize, double-click it to reset; the width persists across surfaces (`shell.panelWidth`). Neither widens past the point where the conversation beside them would drop below 360px.              |
 | `<Slot name variant? />`                  | Any slot by name, each item in its own error boundary; `variant="inline"` for one-line places                                                                                                                                                                                                       |
 
-Everything else on a surface is your own components, styled like the rest of Ultimate (see [styling](styling.md)).
+Everything else on a surface is your own components, styled like the rest of the window (see [styling](styling.md)).
 A transcript card (a subagent report, a message, a note) is a `<Card>`: a bordered section with the brand accent on
 its left edge; `className` adds layout, such as padding or `overflow-hidden`.
 Pass the header your own title or controls as children: `<Header><span className="text-[0.8125rem]">12 open</span></Header>`.

@@ -2,7 +2,7 @@
 
 Part of the [extension guide](../../extensions/README.md).
 
-The core tier is the fixed heart of Ultimate that every other extension may rely on. An extension joins it with one
+The core tier is the part of the window that every other extension may rely on. An extension joins it with one
 line in its `api.ts`, `export const tier = 'core'` (`coreTier` in `shared/extension-api.ts`); nothing in `server/`
 names them. A user or project folder is core only when it replaces a core built-in of the same name. Discovery reads
 the line: a core-tier extension stays enabled whatever `extensions.disable` says (the

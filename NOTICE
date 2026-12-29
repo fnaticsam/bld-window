@@ -1,52 +1,16 @@
 bld
 Copyright (c) 2026 Sam Mathews
-Released under the MIT License (see LICENSE).
+Released under the MIT License (see LICENSE). The names of other products belong to their owners, who did not make or
+endorse bld.
 
-bld is a modified copy of Ultimate, with extensions of its own. It is a separate project. It is not made, endorsed or
-supported by the authors of Ultimate, Pi, Claude Code or Codex.
+This code includes or installs work by others:
 
-Ultimate
-  Copyright (c) 2026 Daniel Griesser, MIT License
-  https://github.com/HazAT/ultimate/tree/durable
-  Most of the code here is Ultimate. bld's own parts are the extensions/cockpit* folders, docs/bld, and changes
-  elsewhere.
-
-Pi Durable (@earendil-works/pi-durable), and the other @earendil-works/pi-* packages
-  By Earendil Works; pi-ai by Mario Zechner. Declared MIT in their package files.
-  https://github.com/earendil-works/pi
-  Installed as dependencies and changed by the files in patches/.
-
-pi-claude-code
-  Copyright (c) 2026 Armin Ronacher, MIT License, see the LICENSE file in the installed package
-  https://github.com/earendil-works/pi-claude-code
-  Installed as a dependency and changed by a file in patches/.
-
-extensions/push
-  Adapted from the notifications extension of mjaverto's fork of Ultimate, MIT License
-  https://github.com/mjaverto/ultimate
-  Its LICENSE file names one copyright holder: Copyright (c) 2026 Daniel Griesser. The text is the same as in LICENSE.
-
-extensions/parallel
-  Copyright (c) 2026 haza, MIT License, see extensions/parallel/LICENSE
-  https://github.com/HazAT/pi-parallel
-
-server/http.ts
-  Partly copied from pi-coding-agent. Copyright (c) 2025 Mario Zechner, MIT License, see the top of the file
-
-web/src/components/ai
-  Copyright 2023 Vercel, Inc., Apache License 2.0, modified by Ultimate and bld
-  See web/src/components/ai/LICENSE.
-
-Inter, the typeface (@fontsource-variable/inter)
-  Copyright 2016 The Inter Project Authors, SIL Open Font License 1.1, see the LICENSE file in the installed package
-  https://github.com/rsms/inter
-  Installed as a dependency. The built page contains its font files.
-
-Lucide, the icons (@lucide/solid)
-  Copyright (c) 2026 Lucide Icons and Contributors, ISC License. Some icons come from Feather, Copyright (c)
-  2013-present Cole Bemis, MIT License. See the LICENSE file in the installed package.
-  https://github.com/lucide-icons/lucide
-  Installed as a dependency. The built page contains the icons it uses.
-
-Claude, Claude Code and Codex are names of their owners. They appear only to
-say which agent runs a lane or whose limits are shown. Their logos are not in this copy; plain letters stand in.
+- Ultimate, MIT License, copyright line in LICENSE
+- Pi Durable and the other @earendil-works/pi-* packages, by Earendil Works and Mario Zechner, MIT License
+- pi-claude-code, Copyright (c) 2026 Armin Ronacher, MIT License
+- extensions/parallel, Copyright (c) 2026 haza, MIT License, see its LICENSE file
+- server/http.ts, partly Copyright (c) 2025 Mario Zechner, MIT License, see the top of the file
+- web/src/components/ai, Copyright 2023 Vercel, Inc., Apache License 2.0, modified, see its LICENSE file
+- Inter, the typeface, Copyright 2016 The Inter Project Authors, SIL Open Font License 1.1
+- Lucide, the icons, Copyright (c) 2026 Lucide Icons and Contributors, ISC License, and partly Feather, Copyright (c)
+  2013-present Cole Bemis, MIT License

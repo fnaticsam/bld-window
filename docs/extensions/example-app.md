@@ -164,7 +164,7 @@ sends a message to the shown conversation, queued as a follow-up if the agent is
 
 For a request such as "build a triage surface for this repo's GitHub issues":
 
-1. **Place it.** One folder, `<project>/.ultimate/extensions/<name>/` (in Ultimate's own repository:
+1. **Place it.** One folder, `<project>/.ultimate/extensions/<name>/` (in this repository:
    `.ultimate/extensions/<name>/`). The surface id is `<name>`.
 2. **Find the data first.** Run the commands in a shell (`gh issue list --limit 50 --json number,title,labels`), prefer
    JSON output and bounded results, and find out what happens when the tool is missing or logged out.

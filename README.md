@@ -4,7 +4,7 @@ The bld window shows your Claude Code sessions in one place and lets you answer 
 
 On a Linux computer or Mac that stays on, agents keep working after you close your terminal. Tap an answer in the Inbox.
 
-It also runs Pi Durable agents through [Ultimate](https://github.com/HazAT/ultimate), the open source coding agent this window is built from. Codex is planned for January.
+It also runs Pi Durable agents through [Ultimate](https://github.com/HazAT/ultimate/tree/durable), the open source coding agent this window is built from. Codex is planned for January.
 
 **Early version.** Nobody outside the project has audited its security. Read what setup shows you before you say yes.
 
@@ -46,7 +46,7 @@ The window is for one person. Only devices you let in can open it over your own 
 
 ## Thanks
 
-Thanks to Daniel Griesser for [Ultimate](https://github.com/HazAT/ultimate) and Earendil for [Pi Durable](https://earendil.com/posts/pi-durable/), which stores conversations. bld is a separate project. Neither made or endorsed it, so please report problems with bld [here](https://github.com/fnaticsam/bld/issues), not to them.
+Thanks to Daniel Griesser for [Ultimate](https://github.com/HazAT/ultimate/tree/durable) and Earendil for [Pi Durable](https://earendil.com/posts/pi-durable/), which stores conversations. bld is a separate project. Neither made or endorsed it, so please report problems with bld [here](https://github.com/fnaticsam/bld/issues), not to them.
 
 [MIT license](LICENSE) · [NOTICE](NOTICE)
 
@@ -139,7 +139,7 @@ What Ultimate is and why it exists, in plain words: [danielgriesser.com/ultimate
 Paste this into Claude Code (or any agent) to get set up:
 
 ```text
-Set up Ultimate (https://github.com/HazAT/ultimate) on this machine and get me to my first prompt.
+Set up Ultimate (https://github.com/HazAT/ultimate/tree/durable) on this machine and get me to my first prompt.
 
 Read these first; they are the source of truth, so follow them and don't invent steps: README.md (sections
 "How work is organised", "Start", "Recommended models" and "In your project"), docs/running.md,
@@ -149,15 +149,15 @@ Then:
 1. Check the prerequisites from README "Start": Node 26, pnpm, Git 2.54 or newer, and a Chromium for the screenshot tools. Tell me
    what is missing and how to install it on my system; ask before installing anything system-wide.
 2. Get Ultimate, either way (ask me which I prefer if I haven't said):
-   - nothing to install: `npx ultimate` (or `pnpx ultimate`) runs it; on first run it clones Ultimate at the
-     latest release into ~/.ultimate/clone and installs it (`npm install -g ultimate` keeps an `ultimate` command);
-   - or clone https://github.com/HazAT/ultimate yourself, run `pnpm install`, then `pnpm add -g "$PWD"`
+   - nothing to install: `npx ultimate@1` (or `pnpx ultimate@1`) runs it; on first run it clones Ultimate at the
+     latest release into ~/.ultimate/clone and installs it (`npm install -g ultimate@1` keeps an `ultimate` command);
+   - or clone the branch `durable` of https://github.com/HazAT/ultimate yourself, run `pnpm install`, then `pnpm add -g "$PWD"`
      (`pnpm setup` first if pnpm's global bin is not on my PATH). It updates to each release the same way.
 3. Model login, per "Recommended models": if `claude auth status` shows I'm logged in to Claude Code, Ultimate
    uses that login and this step is done. For Claude Code, install the CLI and let me run `claude auth login`
    myself; otherwise I log in from Ultimate's command palette (Ctrl+K, ⌘K on macOS) → "Log in to a provider".
    Never read, copy or handle my credentials.
-4. Start it: give me the command to run in my own terminal, `npx ultimate` (or `ultimate` when installed) inside
+4. Start it: give me the command to run in my own terminal, `npx ultimate@1` (or `ultimate` when installed) inside
    one of my projects (or `pnpm start` in a clone of Ultimate's own repository); don't keep it running as your background task, since your shell may kill
    it and the page stops answering. It opens a window and prints its URL (the first free port from 4747, so not
    always 4747), where Get ready asks for a login and a model the first time. Branches and landing need my
@@ -181,8 +181,8 @@ screenshot and browser tools need a Chromium: `/usr/bin/chromium`, Google Chrome
 `ULTIMATE_CHROMIUM=<path>`.
 
 ```bash
-cd ~/Projects/app && npx ultimate  # or pnpx ultimate; first run clones the latest release into ~/.ultimate/clone
-npm install -g ultimate           # optional: keep an `ultimate` command instead
+cd ~/Projects/app && npx ultimate@1  # or pnpx ultimate@1; first run clones the latest release into ~/.ultimate/clone
+npm install -g ultimate@1           # optional: keep an `ultimate` command instead
 ```
 
 To work on Ultimate itself, clone this repository instead:

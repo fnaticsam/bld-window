@@ -7,7 +7,7 @@ supported by the authors of Ultimate, Pi, Claude Code or Codex.
 
 Ultimate
   Copyright (c) 2026 Daniel Griesser, MIT License
-  https://github.com/HazAT/ultimate
+  https://github.com/HazAT/ultimate/tree/durable
   Most of the code here is Ultimate. bld's own parts are the extensions/cockpit* folders, docs/bld, and changes
   elsewhere.
 

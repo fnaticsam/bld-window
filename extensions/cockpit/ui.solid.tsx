@@ -7,7 +7,7 @@
  * same one when it can be answered here with a scan. `folded` draws them as one line that opens the Inbox.
  * `cockpit-notify` provides `CockpitInboxNotice`, which the Inbox shows under its open questions, and `CockpitWithAlerts`, which shows its children only while a device is known to get alerts.
  * `cockpit-messages` provides `CockpitHealth`; `OrHealth` around the words of an empty page puts there why a part of `bld` is off or broken, with its fix, and leaves the words while it works or no `bld` is set.
- * `cockpit-frame` provides `CockpitSidebarFoot`, the usage, Telemetry and Settings that end the sidebar, for the Inbox's own column.
+ * `cockpit-frame` provides `CockpitSidebarFoot`, the usage and storage that end the sidebar, for the Inbox's own column.
  * `LeadMark` draws the mark of what leads a lane, and `leadNames` is its name.
  * `PlaceIcon` draws a project's icon in its colour: a picture, a drawn path, or a plain square without one.
  * `Badge` is the number of questions in an Inbox, hidden at zero; `WaitsDot` says without a number that something waits for an answer, `WorkingDots` that something works.

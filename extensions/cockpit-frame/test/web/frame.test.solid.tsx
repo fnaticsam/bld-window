@@ -95,7 +95,7 @@ it('shows the place, its main chat and lanes, and what is unknown as unknown', a
     flush()
     expect(page.textContent).toContain('Quiet (1)')
   })
-  expect(page.textContent).not.toMatch(/TelemetrySettings|One 57%/)
+  expect(page.textContent).not.toContain('One 57%')
   await registry.setLoaders({
     'extensions/cockpit-system/web.solid.tsx': async () => ({ default: {} }),
   })
@@ -109,7 +109,6 @@ it('shows the place, its main chat and lanes, and what is unknown as unknown', a
   quiet!.click()
   await settle()
   const text = page.textContent
-  expect(text).toContain('TelemetrySettings')
   expect(text).not.toContain('120 GB')
   expect(document.title).toMatch(/^\(1\) Cockpit - [A-Z ]+$/)
   expect(text).toContain('laptop: last known')
@@ -182,8 +181,10 @@ it.each([undefined, 'https://garden.example.com'])(
       'Garden',
       'Tools',
       ...(app ? ['Open Garden’s own app'] : []),
+      'Telemetry',
+      'Settings',
     ])
-    items.at(-1)!.click()
+    items.at(-3)!.click()
     await settle()
     expect(opened.mock.calls).toEqual(app ? [[app, '_blank', 'noopener,noreferrer']] : [])
     expect(switchPlace.mock.calls).toEqual(app ? [] : [['tools']])

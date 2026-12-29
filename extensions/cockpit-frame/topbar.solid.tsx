@@ -1,7 +1,14 @@
-import { ArrowUpRight, ChevronDown, Ellipsis, Search } from '@lucide/solid'
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Ellipsis,
+  Orbit,
+  Search,
+  SlidersHorizontal,
+} from '@lucide/solid'
 import { Dynamic } from '@solidjs/web'
 import { createMemo, createSignal, flush, For, Show } from 'solid-js'
-import { cn, formatKeys, isMac, plural, runCommand, useViewport } from '@/sdk/solid'
+import { cn, formatKeys, isMac, plural, runCommand, useEnabled, useViewport } from '@/sdk/solid'
 import { Button } from '@/components/ui/button.solid.tsx'
 import {
   DropdownMenu,
@@ -11,6 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu.solid.tsx'
 import type { LastActive, LastLooked, Place } from '../cockpit/refs.ts'
 import type { Navigation } from '../cockpit/ui.solid.tsx'
+import { openSettings } from '../settings/ui.solid.tsx'
 import { hrefOf } from './address.web.ts'
 import { itemOf, useItems } from './pages.web.ts'
 import type { Item } from './pages.web.ts'
@@ -20,6 +28,8 @@ import { Badge, PlaceIcon, WaitsDot, WorkingDots } from '../cockpit/ui.solid.tsx
 const OWN_APP = 'open:own-app'
 const MORE = 'show:more'
 const ALL = 'show:all'
+const TELEMETRY = 'open:telemetry'
+const SETTINGS = 'open:settings'
 const allColor = '#7341ce'
 const shortcut = formatKeys('mod+k').join(isMac ? '' : ' ')
 
@@ -64,6 +74,7 @@ export function TopBar(props: {
   }
 }) {
   const viewport = useViewport()
+  const hasTelemetry = useEnabled('cockpit-system')
   const all = () => (props.all?.isOn ? props.all : undefined)
   const shownTitle = () => all()?.title ?? props.place.title
   const tabs = useItems(
@@ -110,6 +121,8 @@ export function TopBar(props: {
       <DropdownMenu
         onAction={(value) => {
           if (value === MORE) showAll()
+          else if (value === SETTINGS) openSettings()
+          else if (value === TELEMETRY) props.nav.open({ page: 'system' })
           else if (value === ALL) props.all?.choose(true)
           else if (value !== OWN_APP) {
             props.all?.choose(false)
@@ -140,102 +153,128 @@ export function TopBar(props: {
           </span>
           <ChevronDown class="size-4 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" class="w-72 rounded-xl p-[5px]">
-          <Show when={props.all}>
-            {(entry) => (
-              <DropdownMenuItem
-                aria-label={[
-                  entry().title,
-                  entry().count && plural(entry().count!, 'question'),
-                  entry().isUnread && 'some questions could not be read',
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px]"
-                label={entry().title}
-                value={ALL}
-              >
-                <span class="relative grid shrink-0 [--around:var(--popover)]">
-                  <PlaceIcon color={allColor} icon={undefined} />
-                  <Badge class="absolute -top-1.5 -right-1.5" count={entry().count ?? 0} />
-                  <Show when={entry().isUnread && !entry().count}>
-                    <span class="absolute -top-1.5 -right-1.5 text-[12px] leading-none font-semibold">
-                      ?
+        <DropdownMenuContent
+          align="start"
+          class="flex w-72 flex-col overflow-hidden rounded-xl p-0"
+        >
+          <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-[5px]">
+            <Show when={props.all}>
+              {(entry) => (
+                <DropdownMenuItem
+                  aria-label={[
+                    entry().title,
+                    entry().count && plural(entry().count!, 'question'),
+                    entry().isUnread && 'some questions could not be read',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px]"
+                  label={entry().title}
+                  value={ALL}
+                >
+                  <span class="relative grid shrink-0 [--around:var(--popover)]">
+                    <PlaceIcon color={allColor} icon={undefined} />
+                    <Badge class="absolute -top-1.5 -right-1.5" count={entry().count ?? 0} />
+                    <Show when={entry().isUnread && !entry().count}>
+                      <span class="absolute -top-1.5 -right-1.5 text-[12px] leading-none font-semibold">
+                        ?
+                      </span>
+                    </Show>
+                  </span>
+                  <span class={cn('min-w-0 flex-1 truncate', entry().isOn && 'font-semibold')}>
+                    {entry().title}
+                  </span>
+                </DropdownMenuItem>
+              )}
+            </Show>
+            <For each={listed()} keyed={(place) => place.id}>
+              {(place) => (
+                <DropdownMenuItem
+                  ref={(row: HTMLElement) => rows.set(place().id, row)}
+                  aria-label={[
+                    place().title,
+                    props.waiting(place().id) && plural(props.waiting(place().id)!, 'question'),
+                    isNews(place()) && 'new activity',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px]"
+                  label={place().title}
+                  value={place().id}
+                >
+                  <span class="relative shrink-0 [--around:var(--popover)]">
+                    <span
+                      class={cn(
+                        'grid',
+                        !isNews(place()) &&
+                          !props.waiting(place().id) &&
+                          'opacity-60 brightness-[.88] grayscale',
+                      )}
+                    >
+                      <PlaceIcon color={place().color} icon={props.icons?.[place().id]} />
                     </span>
-                  </Show>
-                </span>
-                <span class={cn('min-w-0 flex-1 truncate', entry().isOn && 'font-semibold')}>
-                  {entry().title}
-                </span>
-              </DropdownMenuItem>
-            )}
-          </Show>
-          <For each={listed()} keyed={(place) => place.id}>
-            {(place) => (
-              <DropdownMenuItem
-                ref={(row: HTMLElement) => rows.set(place().id, row)}
-                aria-label={[
-                  place().title,
-                  props.waiting(place().id) && plural(props.waiting(place().id)!, 'question'),
-                  isNews(place()) && 'new activity',
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px]"
-                label={place().title}
-                value={place().id}
-              >
-                <span class="relative shrink-0 [--around:var(--popover)]">
+                    <Badge
+                      class="absolute -top-1.5 -right-1.5"
+                      count={props.waiting(place().id) ?? 0}
+                    />
+                  </span>
                   <span
                     class={cn(
-                      'grid',
-                      !isNews(place()) &&
-                        !props.waiting(place().id) &&
-                        'opacity-60 brightness-[.88] grayscale',
+                      'min-w-0 flex-1 truncate',
+                      !all() && place().id === props.place.id && 'font-semibold',
                     )}
                   >
-                    <PlaceIcon color={place().color} icon={props.icons?.[place().id]} />
+                    {place().title}
                   </span>
-                  <Badge
-                    class="absolute -top-1.5 -right-1.5"
-                    count={props.waiting(place().id) ?? 0}
-                  />
-                </span>
-                <span
-                  class={cn(
-                    'min-w-0 flex-1 truncate',
-                    !all() && place().id === props.place.id && 'font-semibold',
-                  )}
-                >
-                  {place().title}
-                </span>
-              </DropdownMenuItem>
-            )}
-          </For>
-          <Show when={menu().hidden.length}>
-            <DropdownMenuItem
-              aria-label="More projects"
-              class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px] text-muted-foreground"
-              closeOnSelect={false}
-              label="More"
-              value={MORE}
-            >
-              <Ellipsis class="size-5 p-px" />
-              More
-            </DropdownMenuItem>
-          </Show>
-          <Show when={!all() && props.place.app}>
-            <div class="mt-[5px] border-t pt-[5px]">
+                </DropdownMenuItem>
+              )}
+            </For>
+            <Show when={menu().hidden.length}>
               <DropdownMenuItem
-                class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px]"
-                label={`Open ${props.place.title}’s own app`}
-                value={OWN_APP}
+                aria-label="More projects"
+                class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px] text-muted-foreground"
+                closeOnSelect={false}
+                label="More"
+                value={MORE}
               >
-                <ArrowUpRight class="size-5 p-px text-muted-foreground" />
-                <span class="min-w-0 flex-1 truncate">Open {props.place.title}’s own app</span>
+                <Ellipsis class="size-5 p-px" />
+                More
               </DropdownMenuItem>
-            </div>
-          </Show>
+            </Show>
+            <Show when={!all() && props.place.app}>
+              <div class="mt-[5px] border-t pt-[5px]">
+                <DropdownMenuItem
+                  class="min-h-11 gap-2.5 rounded-lg px-3 text-[13px]"
+                  label={`Open ${props.place.title}’s own app`}
+                  value={OWN_APP}
+                >
+                  <ArrowUpRight class="size-5 p-px text-muted-foreground" />
+                  <span class="min-w-0 flex-1 truncate">Open {props.place.title}’s own app</span>
+                </DropdownMenuItem>
+              </div>
+            </Show>
+          </div>
+          <div class="flex shrink-0 gap-1 border-t p-[5px]">
+            <Show when={hasTelemetry()}>
+              <DropdownMenuItem
+                class="min-h-11 flex-1 gap-2.5 rounded-lg px-3 text-[13px]"
+                label="Telemetry"
+                value={TELEMETRY}
+              >
+                <Orbit class="size-5 p-0.5 text-muted-foreground" />
+                Telemetry
+              </DropdownMenuItem>
+            </Show>
+            <DropdownMenuItem
+              aria-haspopup="dialog"
+              class="min-h-11 flex-1 gap-2.5 rounded-lg px-3 text-[13px]"
+              label="Settings"
+              value={SETTINGS}
+            >
+              <SlidersHorizontal class="size-5 p-0.5 text-muted-foreground" />
+              Settings
+            </DropdownMenuItem>
+          </div>
         </DropdownMenuContent>
       </DropdownMenu>
       <Show

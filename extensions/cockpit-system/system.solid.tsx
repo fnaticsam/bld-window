@@ -18,7 +18,7 @@ import { Toggle } from '@/components/ui/toggle.solid.tsx'
 import { cn, errorMessage, keepLast, ROOT, useAction, useNow } from '@/sdk/solid'
 import { PlacesAction } from '../cockpit/refs.ts'
 import type { Freshness, Place } from '../cockpit/refs.ts'
-import { asOf, BarStart, useOldSince } from '../cockpit/ui.solid.tsx'
+import { asOf, BarStart, readingAgain, useOldSince } from '../cockpit/ui.solid.tsx'
 import type { Page } from '../cockpit/ui.solid.tsx'
 import { ChangesBox } from './changes.solid.tsx'
 import { CodeBox } from './code.solid.tsx'
@@ -266,11 +266,15 @@ export function SystemPage(props: { place: string; page: Page }) {
   const icons = useAction(IconsAction, null, read)
   const panelOldSince = useOldSince(panel.kept)
   const fleetOldSince = useOldSince(fleet.kept)
+  const isCounterOld = () => !!panel.data()?.counter && panelOldSince() !== undefined
   const shownPanel = createMemo(() => {
     const data = panel.data()
-    return data && places.data()
-      ? { ...data, ...keptParts(sectionsOf(data), panelOldSince()) }
-      : undefined
+    if (!data || !places.data()) return undefined
+    const counter =
+      data.counter && isCounterOld()
+        ? { ...data.counter, problem: data.counter.problem ?? readingAgain }
+        : data.counter
+    return { ...data, ...keptParts(sectionsOf(data), panelOldSince()), counter }
   })
   const shownFleet = createMemo(() => {
     const data = fleet.data()
@@ -291,7 +295,7 @@ export function SystemPage(props: { place: string; page: Page }) {
         <Show when={shownPanel()?.at}>
           {(at) => (
             <span class="tm-written">
-              <i class={cn(now() - at() > 10 * MINUTE && 'is-old')} />
+              <i class={cn((isCounterOld() || now() - at() > 10 * MINUTE) && 'is-old')} />
               {ago(at(), now())}
             </span>
           )}

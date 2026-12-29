@@ -119,7 +119,7 @@ export function createReads(api: Api | ReadAction, store: Store) {
       if (rev !== undefined) lastRev = rev
       const wasAnswered = answered
       answered = true
-      const kept = readers.size ? undefined : Date.now()
+      const kept = 'error' in event ? state.kept : readers.size ? undefined : Date.now()
       const payload =
         'result' in event ? { result: event.result } : { error: event.error, status: event.status }
       const json = JSON.stringify(payload)

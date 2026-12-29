@@ -1,127 +1,54 @@
-# bld: the window
+# bld window
 
-**Be Bold. Build.** One window for the coding agents that work on all your projects.
+The bld window shows your Claude Code sessions in one place and lets you answer their questions from your phone.
 
-> [!WARNING]
-> **An early preview.** The code is young and changes often. AI reviewers have read its access, sending and permission
-> parts; no person or firm outside the project has audited them. It was tried from a bare system, with restarts of the
-> computer, on Linux and on a Mac that were both virtual machines, with stand-ins for the model and the phone.
+On a Linux computer or Mac that stays on, agents keep working after you close your terminal. Tap an answer in the Inbox.
 
-This repository is the window. The program `bld` is separate: it starts lanes, carries their messages and questions, and
-sets up this window for you.
+It also runs Pi Durable agents through [Ultimate](https://github.com/HazAT/ultimate), the open source coding agent this window is built from. Codex is planned for January.
 
-## Start
+**Early version.** Nobody outside the project has audited its security. Read what setup shows you before you say yes.
 
-You need one Linux or Mac computer that stays on, with Node 26, pnpm, Python 3.9, tmux, Claude Code and Tailscale. Ultimate
-also asks for Git 2.54. In the folder of the program `bld`, not in this one, run:
+- **Tested:** setup, restart and removal on fresh virtual Linux machines with a simulated phone, and one try by the owner on a virtual Mac with a real iPhone.
+- **Known problems:** alerts failed on that iPhone, and the repair has not been tried on one yet. After a restart, bld did not open on the phone in the first moments. The cause is unknown.
+
+[What was tested](https://github.com/fnaticsam/bld/blob/main/docs/limits.md#how-far-it-is-tested)
+
+## Start with bld
+
+The [bld program](https://github.com/fnaticsam/bld) installs this window, starts agents and carries messages between them.
+
+Start with Git and Python 3.9 or newer. On a Mac, use Terminal on the Mac itself.
 
 ```sh
-./bld check    # what is missing, and the command that gets it
-./bld setup    # asks, shows every change, then makes it
+git clone https://github.com/fnaticsam/bld
+cd bld
+./bld check
 ```
 
-Setup fetches this window, writes its settings and starts it as a service. It ends with a list, "Left for you", and the
-program's `docs/start.md` has every step up to the first question on your phone. Your phone can read at once, but it
-answers Claude Code only after your yes in setup or after you type `bld answers on`. Ultimate has no such switch: a device
-you let in can answer its agents, write to them and pause them at once.
+Follow the instructions for Node 26, pnpm 10 or newer and tmux 3.2 or newer. Sign in to Claude Code. If you want Ultimate too, or instead, it asks for Git 2.54 or newer. Use the same Tailscale account on both devices.
 
-**On a Mac** the window opens only to paired devices: run `bld phone add` in its terminal and type the code on your phone.
+```sh
+./bld setup
+```
 
-Only to look at the window, without `bld`? See [a first look](#a-first-look-by-hand).
+Setup shows every change in the terminal before you approve it. Run `bld undo` to remove bld. [Connect your phone](https://github.com/fnaticsam/bld/blob/main/docs/start.md). On a Mac, run `bld phone add` for the pairing code.
 
-bld is a layer on top of [Ultimate](https://github.com/HazAT/ultimate) by Daniel Griesser, which is built on
-[Pi Durable](https://earendil.com/posts/pi-durable/) by Earendil. It is a separate project, not made or endorsed by them.
+Optional skills include [Grill Me](https://github.com/fnaticsam/bld/blob/main/skills/grill-me/SKILL.md), [Quiet UI](https://github.com/fnaticsam/bld/blob/main/skills/quiet-ui/SKILL.md) and [Feedback](https://github.com/fnaticsam/bld/blob/main/skills/proto-feedback-kit/skills/proto-feedback/SKILL.md).
 
-## The idea
+## Access
 
-- **A project is a lane.** A lane is a running agent session. Most projects have one main lane; a project can have more.
-- **Each lane has a Bossman.** That is our name for the lead agent of a project's main lane: it plans, hands out work and
-  reports to you. In the code it is called the main lane or `@ultimate`.
-- **A harness on top of your other harnesses.** bld does not replace Claude Code. Its terminal sessions stand beside
-  Ultimate's own agents in one window. Codex comes later.
-- **One Inbox.** Questions from your lanes wait in one list, and you answer with a tap.
-- **Best on a computer that is always on.** Agents only work while their machine runs. The
-  [Tailscale](extensions/tailscale/README.md) extension lets your own phone or laptop reach it.
+The window is for one person. Only devices you let in can open it over your own Tailscale network. No public address. No account with us.
 
-## What you get
+- **Claude Code.** Your phone can read immediately. It can answer only after you say yes in a terminal. Approve during setup or run `bld answers on`.
+- **Pi Durable agents** (Ultimate) have no such switch. A device you let in can answer them, write to them and pause them immediately.
 
-**From the window alone**
+[Several computers](https://github.com/fnaticsam/bld/blob/main/docs/computers.md) can share one window for Claude Code.
 
-- Projects, lanes, pages and a phone layout.
-- Each project's own Ultimate as a lane, with what it has in flight and landed.
-- Everything Ultimate does by itself, described [below](#ultimate).
+## Thanks
 
-**With `bld`, set up by `bld setup`**
+Thanks to Daniel Griesser for [Ultimate](https://github.com/HazAT/ultimate) and Earendil for [Pi Durable](https://earendil.com/posts/pi-durable/), which stores conversations. bld is a separate project. Neither made or endorsed it, so please report problems with bld [here](https://github.com/fnaticsam/bld/issues), not to them.
 
-- Claude Code sessions as lanes, with their chats.
-- Their questions and permission requests on the page, and sending them messages.
-- The messages lanes send each other.
-
-**Not included**
-
-- Codex lanes and several computers at once. The window has code for both, but `bld` does not set them up yet.
-- Closing lanes and starting new ones from the page, switching accounts, the Telemetry page, the prototype list, Face ID
-  approvals and a public web address. These need commands you would have to write;
-  [docs/bld/commands.md](docs/bld/commands.md) has the contract of each.
-
-Some permission requests must be answered in the terminal, such as very long ones or ones that seem to hold a password. The
-window is for one person: one owner login.
-
-## A first look by hand
-
-This shows the window on the same computer, without the program `bld`. These steps have not been
-tried from a fresh copy yet. You need Node 26, pnpm and Git 2.54 or newer.
-
-1. Get this repository and run `pnpm install` in it.
-2. Start an Ultimate in one of your projects, on a fixed port. In `garden/.ultimate/settings.json`:
-
-   ```json
-   { "port": 4749 }
-   ```
-
-   Then, inside `garden`, run `node /path/to/bld/bin/ultimate.ts`. The first time it asks for a model login.
-
-3. Make an empty Git repository for the cockpit, with one commit and this `.ultimate/settings.json`:
-
-   ```json
-   {
-     "defaultSurface": "cockpit",
-     "port": 4770,
-     "extensions": { "enable": ["cockpit-frame"] },
-     "cockpit": {
-       "owner": "you@example.com",
-       "local": true,
-       "places": [
-         {
-           "id": "garden",
-           "title": "Garden",
-           "color": "#2f7d5b",
-           "lanes": ["garden"],
-           "ultimate": 4749,
-           "repo": "/home/you/projects/garden"
-         }
-       ]
-     }
-   }
-   ```
-
-4. Inside that folder run the same command and open `http://127.0.0.1:4770`. The first time it is a plain Ultimate: click
-   **setup issues** at the bottom, then **Decide**, and choose **Project setup**. Reload the page, and choose the Ultimate
-   as main lane.
-
-`"local": true` is for this first look. It asks for no login: you can read everything, and a message to an Ultimate, also
-to that of another project, is sent. For real use take `bld setup`. The [cockpit README](extensions/cockpit/README.md) has every setting.
-
-## Where things are
-
-- `extensions/cockpit*`: bld's own parts, each with a README.
-- `docs/bld/`: bld's own documents.
-- Everything else is Ultimate, with changes.
-
-## Credits and licence
-
-MIT, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Most of this code is Ultimate, by Daniel Griesser. Conversations are kept
-by Pi Durable, by Earendil. Please do not take problems with bld to them.
+[MIT license](LICENSE) · [NOTICE](NOTICE)
 
 ---
 

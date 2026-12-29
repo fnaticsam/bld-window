@@ -104,10 +104,10 @@ export function counterOf(
     return { ...tool, data: { hosts, hour: windowOf(hour), day: windowOf(day) } }
   }
   const tools = { claude: toolOf('claude'), codex: toolOf('codex') }
+  const done = percent(fields(summary.progress).done)
+  const isProgressDamaged = summary.progress != null && done === null
   const readingNow =
-    parts.includes('usage') && (summary.progress != null || usage.reason === 'first')
-      ? { done: percent(fields(summary.progress).done) }
-      : null
+    parts.includes('usage') && (done !== null || usage.reason === 'first') ? { done } : null
   const [changes, code, machines] = [summary.changes, summary.code, summary.machines].map(fields)
   const computers = list(machines.data)
   const computer = computers.length === 1 ? computers[0] : undefined
@@ -124,7 +124,10 @@ export function counterOf(
       ? { ...changes, data: { days: daysOf(fields(changes.data).days, 'projects'), rows: [] } }
       : undefined,
   }
-  const panel = panelOf({ value }, local, new Map(), calendar, now, { ...use, used })
+  const panel = panelOf({ value, failure: reading.failure }, local, new Map(), calendar, now, {
+    ...use,
+    used,
+  })
   const { content } = panel.tokens
   if (content) {
     if (absent(tools.claude)) content.all = content.codex
@@ -144,6 +147,7 @@ export function counterOf(
       }
   }
   panel.quota.freshness = { state: 'unavailable', reason: 'Telemetry does not count quota.' }
+  if (isProgressDamaged) problem ??= 'The telemetry progress could not be read. Run bld check.'
   if (reading.failure) problem = COUNTER_FAILURE
   return {
     ...panel,

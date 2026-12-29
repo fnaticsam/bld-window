@@ -295,7 +295,11 @@ export function SystemPage(props: { place: string; page: Page }) {
         <Show when={shownPanel()?.at}>
           {(at) => (
             <span class="tm-written">
-              <i class={cn((isCounterOld() || now() - at() > 10 * MINUTE) && 'is-old')} />
+              <i
+                class={cn(
+                  (shownPanel()?.counter?.problem || now() - at() > 10 * MINUTE) && 'is-old',
+                )}
+              />
               {ago(at(), now())}
             </span>
           )}

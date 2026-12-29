@@ -180,3 +180,68 @@ it('refuses contradictory days, broken counts and a summary without a known part
   const { counter } = counterOf(unknown, [], {}, { allWholeSince: 0, used: [] }, now)
   expect(counter?.problem).toContain('not supported')
 })
+
+const bld = (more: object, failure?: string) =>
+  counterOf(
+    { value: { ...value, source: 'bld', parts: ['usage', 'code', 'changes'], ...more }, failure },
+    [],
+    {},
+    { allWholeSince: 0, used: [] },
+    now,
+  )
+const dayOf = (more: object) => ({
+  state: 'ok',
+  observedAt: at,
+  data: { days: [{ date: '2026-01-05', ...more }], buckets: [{ date: '2026-01-05', ...more }] },
+})
+
+it('calls kept numbers old while the summary cannot be read', () => {
+  const { counter, tokens } = bld({}, 'no answer')
+  expect(tokens.content).not.toBeNull()
+  expect([tokens.freshness.state, !!counter?.problem]).toEqual(['stale', true])
+})
+
+it('keeps the other parts when the progress is damaged, and says so', () => {
+  const changes = dayOf({ coverage: 'complete', projects: [['p0', 1]] })
+  for (const progress of ['x', [], {}, { done: 101 }]) {
+    const { counter } = bld({ changes, progress })
+    expect([counter?.reading, counter?.problem]).toEqual([
+      null,
+      expect.stringContaining('progress'),
+    ])
+  }
+  expect(bld({ changes, progress: { done: 3 } }).counter).toMatchObject({
+    reading: { done: 3 },
+    problem: null,
+  })
+})
+
+it('takes no empty list, inexact total or waiting lines of a missing day for a number', () => {
+  const big = Number.MAX_SAFE_INTEGER
+  const complete = { coverage: 'complete' }
+  for (const projects of [
+    null,
+    [
+      ['p0', big],
+      ['p1', 2],
+    ],
+  ])
+    expect(bld({ changes: dayOf({ ...complete, projects }) }).changes.content).toBeNull()
+  for (const more of [
+    { ...complete, output: null },
+    { ...complete, output: [['p0', big, 2]] },
+  ])
+    expect(bld({ code: dayOf(more) }).code.content).toBeNull()
+  const code = dayOf({ coverage: 'missing', waiting: [['p0', 4, 0]] })
+  const hosted = { value: { schemaVersion: 1, code } }
+  expect(panelOf(hosted, places, new Map(), setCalendar(undefined), now).code.content).toBeNull()
+  const tool = {
+    state: 'ok',
+    data: { ...data, day: { ...data.day, rows: [[5, 'p0', big, 2, 0, 0]] } },
+  }
+  const usage = {
+    ...value.usage,
+    data: { claude: tool, codex: { state: 'missing', reason: 'absent' } },
+  }
+  expect(bld({ usage }).tokens.content).toBeNull()
+})

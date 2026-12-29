@@ -755,6 +755,7 @@ it('keeps a file on its way while the lane takes no messages for a moment', asyn
   }
   await refetch()
   await until(() => expect(container.textContent).toContain(reason))
+  expect(container.querySelector('.hidden [data-ui="file-chip"], .hidden textarea')).not.toBeNull()
   uploaded.resolve({ id: `0000000000005-${'a'.repeat(32)}.csv` })
   harness.answers['cockpit-lane/session'] = { ...session, sending: { state: 'ready' } }
   await refetch()

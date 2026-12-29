@@ -46,7 +46,11 @@ const moment = (value: unknown) => {
   const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
   return Number.isFinite(at) && at
 }
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+const sum = (values: number[]) => {
+  const total = values.reduce((all, value) => all + value, 0)
+  must(Number.isSafeInteger(total))
+  return total
+}
 
 function section<T>({ content, freshness }: { content?: T } & Pick<Section<T>, 'freshness'>) {
   return { content: content ?? null, freshness }
@@ -81,6 +85,7 @@ export function sharesOf(
   ownElsewhere: string[] = [],
 ) {
   const some = counted.filter(({ values }) => values.some(Boolean))
+  sum(some.flatMap(({ values }) => values))
   const sizes = new Map<string, number>()
   const own = new Set(ownElsewhere)
   for (const { id, values } of some) {
@@ -291,8 +296,9 @@ function daysOf(value: unknown, name: 'projects' | 'output' | 'waiting', today: 
   const days = rows(value).map((day): Day => {
     const date = matching(day.date, DATE)
     const stated = oneOf(day.coverage, ['complete', 'current', 'partial', 'missing'])
-    const counted = array(day[name] ?? [])
-    const totals = [day.projects, day.output].flatMap((given) => array(given ?? []))
+    const listOf = (found: unknown) => (found === undefined ? [] : array(found))
+    const counted = listOf(day[name])
+    const totals = [day.projects, day.output, day.waiting].flatMap(listOf)
     must(stated !== 'missing' || totals.length === 0)
     const coverage = stated !== 'current' ? stated : date < today ? 'partial' : 'complete'
     return {

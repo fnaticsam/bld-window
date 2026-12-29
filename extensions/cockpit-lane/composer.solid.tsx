@@ -538,72 +538,74 @@ export function Composer(props: {
         )}
       </Show>
       <Show when={canWrite() || uploading() || dictating()}>
-        <LaneBox
-          draft={props.draft}
-          lateWords={props.draft.lateWords(props.session.session)}
-          onDictating={setDictating}
-          onUploading={setUploading}
-          actions={
-            held() ? (
-              <Button
-                aria-label={`Send to ${props.lane.name}`}
-                class="size-7 rounded-md pointer-coarse:size-9"
-                disabled
-                size={null}
-                title={held()}
-              >
-                <ArrowUp class="size-4" />
-              </Button>
-            ) : undefined
-          }
-          name={props.lane.name}
-          pageDrop
-          onSubmit={({ text }) => submit(text)}
-          onValue={(text) => {
-            const before = draft().text
-            props.draft.write(text, props.session.session)
-            dropRemoved(before, text)
-          }}
-          placeholder={asThread() ? 'Start a thread…' : `Message ${props.lane.name}…`}
-          sendButton={held() ? false : undefined}
-          toolbar={
-            <>
-              <PushButton
-                class={approves() && 'max-md:hidden'}
-                held={held() ?? pushHeld(draft().outgoing, props.session, props.said)}
-                name={props.lane.name}
-                onPush={push}
-                onWrite={writePush}
-              />
-              <span
-                class={cn(
-                  'truncate pl-1.5 text-[0.75rem] text-muted-foreground max-md:pl-0',
-                  (canApprove() || dictating() || asThread()) && 'max-md:hidden',
-                  isInBar() && 'md:hidden',
-                )}
-              >
-                <Show when={!asThread()} fallback="Goes to a new thread">
-                  Goes to {leadNames[props.session.lead]}
-                  <span class="max-md:hidden"> on {props.lane.host}</span>
-                </Show>
-              </span>
-              <Show when={canThread()}>
-                <Toggle
-                  bind={[asThread, (on) => props.draft.asThread(on)]}
-                  class="min-h-7 shrink-0 px-1.5 text-[0.75rem] font-normal text-muted-foreground max-md:min-h-11"
+        <div class={canWrite() || dictating() ? 'contents' : 'hidden'}>
+          <LaneBox
+            draft={props.draft}
+            lateWords={props.draft.lateWords(props.session.session)}
+            onDictating={setDictating}
+            onUploading={setUploading}
+            actions={
+              held() ? (
+                <Button
+                  aria-label={`Send to ${props.lane.name}`}
+                  class="size-7 rounded-md pointer-coarse:size-9"
+                  disabled
                   size={null}
+                  title={held()}
                 >
-                  New thread
-                </Toggle>
-              </Show>
-              <Show when={canApprove()}>
-                <AsApproval onChange={setApproves} value={approves()} />
-              </Show>
-            </>
-          }
-          value={draft().text}
-          wholeErrors
-        />
+                  <ArrowUp class="size-4" />
+                </Button>
+              ) : undefined
+            }
+            name={props.lane.name}
+            pageDrop
+            onSubmit={({ text }) => submit(text)}
+            onValue={(text) => {
+              const before = draft().text
+              props.draft.write(text, props.session.session)
+              dropRemoved(before, text)
+            }}
+            placeholder={asThread() ? 'Start a thread…' : `Message ${props.lane.name}…`}
+            sendButton={held() ? false : undefined}
+            toolbar={
+              <>
+                <PushButton
+                  class={approves() && 'max-md:hidden'}
+                  held={held() ?? pushHeld(draft().outgoing, props.session, props.said)}
+                  name={props.lane.name}
+                  onPush={push}
+                  onWrite={writePush}
+                />
+                <span
+                  class={cn(
+                    'truncate pl-1.5 text-[0.75rem] text-muted-foreground max-md:pl-0',
+                    (canApprove() || dictating() || asThread()) && 'max-md:hidden',
+                    isInBar() && 'md:hidden',
+                  )}
+                >
+                  <Show when={!asThread()} fallback="Goes to a new thread">
+                    Goes to {leadNames[props.session.lead]}
+                    <span class="max-md:hidden"> on {props.lane.host}</span>
+                  </Show>
+                </span>
+                <Show when={canThread()}>
+                  <Toggle
+                    bind={[asThread, (on) => props.draft.asThread(on)]}
+                    class="min-h-7 shrink-0 px-1.5 text-[0.75rem] font-normal text-muted-foreground max-md:min-h-11"
+                    size={null}
+                  >
+                    New thread
+                  </Toggle>
+                </Show>
+                <Show when={canApprove()}>
+                  <AsApproval onChange={setApproves} value={approves()} />
+                </Show>
+              </>
+            }
+            value={draft().text}
+            wholeErrors
+          />
+        </div>
       </Show>
     </div>
   )

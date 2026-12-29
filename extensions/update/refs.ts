@@ -1,4 +1,4 @@
-/** Update in the browser: whether the Ultimate clone is behind origin, release channels, and updating it. Browser-safe. */
+/** Update in the browser: whether the BLD clone is behind origin, release channels, and updating it. Browser-safe. */
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { actionRef } from '../../shared/extension-api.ts'
 import { defineEvent } from '../../shared/events.ts'
@@ -19,7 +19,7 @@ export type Layers = {
 }
 
 export type UpdateState = {
-  /** The clone Ultimate runs from. */
+  /** The clone BLD runs from. */
   root: string
   /** Its default branch, e.g. `main`. */
   branch?: string
@@ -60,13 +60,13 @@ export type UpdateState = {
   /** Why Update refuses: uncommitted changes, another branch, diverged, the lander landing. */
   refused?: string
   /**
-   * The only refusal is a diverged branch, and the clone is the project this Ultimate serves: `merge` asks @ultimate to
+   * The only refusal is a diverged branch, and the clone is the project this BLD instance serves: `merge` asks @ultimate to
    * merge origin into it through a branch the lander lands.
    */
   merge?: true
   /** Why the last fetch failed; the counts are from the fetch before. */
   error?: string
-  /** When origin was last fetched (ms), by any Ultimate on this clone. */
+  /** When origin was last fetched (ms), by any BLD instance on this clone. */
   fetchedAt?: number
   /** `pnpm-lock.yaml` differs from the installed packages, or the last install failed: an install is owed. */
   install: boolean
@@ -74,7 +74,7 @@ export type UpdateState = {
   restart: boolean
   /** The last update this server made, until it restarts. */
   updated?: UpdateResult & { ok: true }
-  /** A preview of another Ultimate: it never checks or updates the clone, and shows no item. */
+  /** A preview of another BLD instance: it never checks or updates the clone, and shows no item. */
   preview?: true
 }
 

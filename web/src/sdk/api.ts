@@ -40,7 +40,7 @@ export type ActionArgs<Args, Options> = null extends Args
   ? [args?: Args, options?: Options]
   : [args: Args, options?: Options]
 
-/** The root conversation's id (`ROOT_CONVERSATION_ID` in Pi Durable): Ultimate's one ongoing conversation. */
+/** BLD's root conversation ID (`ROOT_CONVERSATION_ID` in Pi Durable). */
 export const ROOT = parseConversationId(1)
 
 /** A failed `api.action()`; one nobody catches becomes a notice. */

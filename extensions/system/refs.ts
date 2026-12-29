@@ -1,5 +1,5 @@
 /**
- * System in the browser: one stream of everything Ultimate records (durable events and the call trace), paged and
+ * System in the browser: one stream of everything BLD records (durable events and the call trace), paged and
  * filtered, and the call tree of one trace with its events. Browser-safe.
  */
 import type { ConversationId } from '@earendil-works/pi-durable'

@@ -2,7 +2,7 @@
 import { defineApi } from '../../shared/extension-api.ts'
 import type { StuckLane } from './refs.ts'
 
-/** Admission and places come from `cockpit`, the way to a project's own Ultimate from `cockpit-lane`. */
+/** Admission and places come from `cockpit`, the way to a project's own BLD instance from `cockpit-lane`. */
 export const requires = ['cockpit', 'cockpit-lane']
 
 export type CockpitModelsService = {

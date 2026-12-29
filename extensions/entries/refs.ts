@@ -7,7 +7,7 @@ import type { ConversationId, EntryId } from '@earendil-works/pi-durable'
 import type { Writer } from '../../shared/events.ts'
 
 /**
- * Another project's Ultimate: its project and machine, and `id`, that instance's id of the same message (the sender's
+ * Another project's BLD instance: its project and machine, and `id`, that instance's id of the same message (the sender's
  * for an incoming one, the target's once an outgoing one is delivered).
  */
 export type Remote = {

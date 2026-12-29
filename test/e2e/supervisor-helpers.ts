@@ -10,7 +10,7 @@ import { scriptedModel } from './scripted-model.ts'
 import type { Answer, Turn } from './scripted-model.ts'
 
 /**
- * The model every launched Ultimate runs on: `restart yourself` calls `restart`; `demo` writes `scratch.txt` in the
+ * The model every launched BLD instance runs on: `restart yourself` calls `restart`; `demo` writes `scratch.txt` in the
  * project with a slow `bash`, edits it, then answers `## Complete`; a tool result is echoed; anything else is done.
  */
 function answer(last: Turn): Answer {

@@ -1,7 +1,7 @@
 Codemode is Pi Durable's code mode tool (`createCodemodeExtension` from `@earendil-works/pi-durable/codemode`): the model
 writes an async JavaScript function body that runs in a QuickJS/WASM sandbox, and only injected functions reach the
 host. It pays off for dependent or parallel tool calls, filtering large outputs, many small classifier judgments and
-inspecting Ultimate; a single simple operation is an ordinary tool call.
+inspecting BLD; a single simple operation is an ordinary tool call.
 
 `await tools.<name>(args)` calls the conversation's tools whose `callers` include `tools`, through `api.executeTool()`:
 each nested call is its own `pi.tool` task owned by the script's call, runs the `beforeTool`/`afterTool` hooks (a block

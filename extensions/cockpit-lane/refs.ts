@@ -11,7 +11,7 @@ import type { LanderStep } from '../workspaces/types.ts'
 /**
  * A quiet line in the chat for what neither the user nor the session said: a helper's report, a pull request, a point
  * where the history was condensed. `text` opens under it, from the start with `open`; `href` is where it leads. `from`
- * is the conversation of another project's Ultimate that wrote it, named as that Ultimate names it.
+ * is the conversation of another project's BLD instance that wrote it, named as that BLD instance names it.
  */
 export const NoteEntry = defineEntry<{
   label: string
@@ -60,7 +60,7 @@ export type Receipt = { id?: string; thread?: number } & (
  * `entries`. `picker` is that same question as an answer from here must name it, always with a scan; without it only the
  * terminal can answer. `lastMessage` is the last thing said before `entries`, when they hold only steps and it
  * could be found cheaply; the steps between the two are left out until `before` reaches them. `about` names the
- * conversation of another project's Ultimate this is, when it is not its `@ultimate`: null while its list cannot be read.
+ * conversation of another project's BLD instance this is, when it is not its `@ultimate`: null while its list cannot be read.
  * `canStop` while that conversation runs and `StopAction` can end its run. `waits` when it rests but still holds a
  * message it has not read, as after a stop: that one goes in together with the next. `seenAt` is the message time (ms) up
  * to which the user has seen this chat; `asksPermission` while its session waits for a yes to go on, as last known; a worker's has none. `takesForwards`: the message command can carry `forwarded` words to and
@@ -107,7 +107,7 @@ export const EarlierAction = actionRef<
 
 /**
  * Where a picture of a chat is, as its image block's `from` says. The block itself comes without the picture: its `data` is
- * empty. `at` is the entry of an Ultimate or the record of a terminal's session, `index` counts the pictures in it, or
+ * empty. `at` is the entry of a BLD instance or the record of a terminal's session, `index` counts the pictures in it, or
  * the files that record sent.
  */
 export type PictureFrom = { at: number; index: number }
@@ -256,8 +256,8 @@ export const SendAction = actionRef<
 >('cockpit-lane', 'send')
 
 /**
- * `{ …session }` → ends the run of that one conversation of another project's Ultimate, and nothing in any other lane.
- * `stopped`: its Ultimate confirmed it. `idle`: it was not running any more. `refused`: nothing was asked of it.
+ * `{ …session }` → ends the run of that one conversation of another project's BLD instance, and nothing in any other lane.
+ * `stopped`: its BLD instance confirmed it. `idle`: it was not running any more. `refused`: nothing was asked of it.
  * `unknown`: it may have stopped. `reason` is a sentence for the user.
  */
 export const StopAction = actionRef<
@@ -288,7 +288,7 @@ export const CheckMessageAction = actionRef<{ key: string; age?: number }, Recei
 )
 
 /**
- * What a conversation in another project's Ultimate does, as its own sidebar reads it: `runState` of its latest run,
+ * What a conversation in another project's BLD instance does, as its own sidebar reads it: `runState` of its latest run,
  * what is `underway` (its own run, a helper's `below`, or a `background` command) and whether a pause `parked` it.
  */
 export type Doing = {
@@ -375,7 +375,7 @@ export type Landing = {
 export type TimerWait = { name: string; nextAt: number; subscribers: number[] }
 
 /**
- * A pause of a place's own Ultimate, from `since` (ms): `limited` names the model whose rate limit caused it, null when
+ * A pause of a place's own BLD instance, from `since` (ms): `limited` names the model whose rate limit caused it, null when
  * somebody pressed Pause. `playsAt` (ms) is when it goes on by itself, null when somebody must press Play. `finishing` are
  * the steps that still run: null when they could not be read.
  */
@@ -390,7 +390,7 @@ export type Paused = {
 }
 
 /**
- * The work of a place's own Ultimate. `paused` is null while it runs. `landings` is null while they cannot be read. `asks` lists who waits for the
+ * The work of a place's own BLD instance. `paused` is null while it runs. `landings` is null while they cannot be read. `asks` lists who waits for the
  * user, once for each open question, and `timers` who waits for a time: null when they could not be read.
  */
 export type Work = {
@@ -408,7 +408,7 @@ export type Work = {
 }
 
 /**
- * `{ place }` → what the place's own Ultimate has in flight and landed. All pages share one connection to it, which closes a
+ * `{ place }` → what the place's own BLD instance has in flight and landed. All pages share one connection to it, which closes a
  * minute after the last one asked. `unavailable` says why there is nothing to show, never an empty list.
  */
 export const WorkAction = actionRef<
@@ -417,7 +417,7 @@ export const WorkAction = actionRef<
 >('cockpit-lane', 'work')
 
 /**
- * `{ place, paused }` → pauses the place's own Ultimate, or lets it go on. Running steps finish and nothing new starts.
+ * `{ place, paused }` → pauses the place's own BLD instance, or lets it go on. Running steps finish and nothing new starts.
  * Only the owner can, in person. `unknown`: no reply came, and it did not show the change when looked at again.
  */
 export const SetPausedAction = actionRef<
@@ -425,11 +425,11 @@ export const SetPausedAction = actionRef<
   { state: 'done' } | { state: 'refused'; reason: string } | { state: 'unknown' }
 >('cockpit-lane', 'setPaused')
 
-/** What an Ultimate has learned, newest first, with secrets hidden. */
+/** What a BLD instance has learned, newest first, with secrets hidden. */
 export type Memory = Pick<MemoryItem, 'kind' | 'line' | 'body' | 'updated'> & { slug: string }
 
 /**
- * `{ place }` → what the place's own Ultimate remembers. `unread` counts what the cockpit does not understand;
+ * `{ place }` → what the place's own BLD instance remembers. `unread` counts what the cockpit does not understand;
  * `unavailable` says why there is nothing to show, never an empty list.
  */
 export const MemoryAction = actionRef<
@@ -447,14 +447,14 @@ export type Job = {
   lastAt: number | null
 }
 
-/** `{ place }` → what the place's own Ultimate runs by itself, next one first. `unread` and `unavailable` as in `MemoryAction`. */
+/** `{ place }` → what the place's own BLD instance runs by itself, next one first. `unread` and `unavailable` as in `MemoryAction`. */
 export const JobsAction = actionRef<
   { place: string },
   { state: 'known'; jobs: Job[]; unread: number } | { state: 'unavailable'; reason: string }
 >('cockpit-lane', 'jobs')
 
 /**
- * `{ place, conversation, landing? }` → the code a branch of the place's own Ultimate changed: what it works on, or what it
+ * `{ place, conversation, landing? }` → the code a branch of the place's own BLD instance changed: what it works on, or what it
  * landed last. With `landing`, a landed commit, only when that is the branch's last landing. Secrets are hidden as in
  * chats, line by line, so that line numbers stay right; a file over the cockpit's caps is listed without its lines.
  * `unavailable` says why the changes cannot be shown, never an empty list. Pages share one read, taken when one of them asks.

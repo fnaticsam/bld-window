@@ -6,7 +6,7 @@ import { DefinitionsAction, StandingAction } from './refs.ts'
 
 /** A child's label, the model it started on, and a wand if it was made without a definition. */
 export { RunName } from './run-name.solid.tsx'
-/** The same name drawn from a run read elsewhere, such as another project's Ultimate. */
+/** The same name drawn from a run read elsewhere, such as another project's BLD instance. */
 export { RunLabel } from './run-name.solid.tsx'
 /** Show the conversation a message or report came from, or the one it went to. */
 export { openAgentSource } from './run-name.solid.tsx'

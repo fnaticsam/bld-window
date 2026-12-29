@@ -2294,7 +2294,7 @@ it('reaches Paused · safe while a delivery waits for its held recipient to answ
     ),
   )
 })
-/** Another Ultimate on this machine, as an HTTP server that records the actions posted to it and answers `answer`. */
+/** Another BLD instance on this machine, as an HTTP server that records the actions posted to it and answers `answer`. */
 async function otherUltimate(answer: (path: string, body: JsonValue) => [number, unknown]) {
   const posted: { path: string; body: JsonValue }[] = []
   const server = createServer(async (request, response) => {

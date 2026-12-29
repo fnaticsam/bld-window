@@ -193,7 +193,7 @@ it('reloads new and changed agents, loads unloaded unchanged ones and never rest
     'bootstrap gui/501 /L/other.plist',
   ])
   expect(self.log).toEqual(['com.ultimate.app changed: restart it yourself.'])
-  // Under Ultimate's supervisor the Ultimate agent is left alone; any other agent still reloads.
+  // Under BLD's supervisor the BLD launch agent is left alone; any other agent still reloads.
   const supervised = plan({ ULTIMATE_SUPERVISED: '1' }, ['gui/501/com.example.kept'])
   expect(supervised.calls).toEqual(self.calls)
   // A failing bootstrap stops the setup.
@@ -219,7 +219,7 @@ it('never restarts the unit it runs inside: by InvocationID, and ultimate.servic
   expect(selfUnits(changed, {}, invocation)).toEqual([])
   // Inside another unit, found by its InvocationID.
   expect(selfUnits(changed, { INVOCATION_ID: 'bbb' }, invocation)).toEqual(['other.service'])
-  // Under Ultimate's supervisor, ultimate.service is left alone.
+  // Under BLD's supervisor, ultimate.service is left alone.
   expect(selfUnits(changed, { ULTIMATE_SUPERVISED: '1' }, invocation)).toEqual(['ultimate.service'])
   // An unknown INVOCATION_ID matches nothing; an empty one never matches a unit without an id.
   expect(selfUnits(changed, { INVOCATION_ID: 'zzz' }, invocation)).toEqual([])

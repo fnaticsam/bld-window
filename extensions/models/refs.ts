@@ -50,7 +50,7 @@ export const RefreshCatalogAction = actionRef<null, { errors: Record<string, str
 export type Fallback = { from: string; to?: string; reason: 'same' | 'pin' | 'default' | 'none' }
 
 /**
- * A login or logout of model provider `provider` completed through Ultimate; react to it to drop what you knew about
+ * A login or logout of model provider `provider` completed through BLD; react to it to drop what you knew about
  * that provider's credentials (setup checks again).
  */
 export const LoginChanged = defineEvent<{ provider: string }>('models.login-changed')

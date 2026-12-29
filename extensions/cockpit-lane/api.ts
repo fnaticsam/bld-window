@@ -32,21 +32,21 @@ export type Stopped =
   | { state: 'no' }
   | { state: 'unknown' }
 
-/** An open to-do in the inbox of a place's own Ultimate, for the `user` or its `@ultimate`. */
+/** An open to-do in the inbox of a place's own BLD instance, for the `user` or its `@ultimate`. */
 export type Todo = { id: number; text: string; owner: 'user' | 'ultimate' }
 
 /** A picture of a question, named by the SHA-256 of its bytes. */
 export type AskPicture = { hash: string; mimeType: string; width: number; height: number }
 
 /**
- * An open question a place's own Ultimate asked with its `ask` tool: its `@ultimate` or a branch, named by `laneId`.
- * `revision` names exactly these words and the bytes of these pictures. With `why` it can only be answered in that Ultimate, whose app
+ * An open question a place's own BLD instance asked with its `ask` tool: its `@ultimate` or a branch, named by `laneId`.
+ * `revision` names exactly these words and the bytes of these pictures. With `why` it can only be answered in that BLD instance, whose app
  * shows it at `address`; `tailnetPort` is its HTTPS port there. `mayApprove` marks one whose answer could be an
  * approval. `asksApproval` marks those whose words really ask for one: only for what the page calls them, never to allow
  * anything. While approvals need a scan none is marked so, every answer ends with the sentence `adds`, and a question that
  * plainly asks for what that sentence rules out has a `why`. Any question takes a typed answer; `hint` is the asker's example of
  * one, and an option's `preview` is text whose spaces and lines matter.
- * An open to-do for the user in that Ultimate's inbox is such a question too: `todo` is then the revision `finishTodo` takes,
+ * An open to-do for the user in that BLD instance's inbox is such a question too: `todo` is then the revision `finishTodo` takes,
  * or null when only its own chat may close it.
  */
 export type UltimateAsk = {
@@ -79,7 +79,7 @@ export type UltimateAnswer = { selections: number[][]; comments: (string | null)
 /** The pictures the user attached to each comment, stored by `UploadFileAction`. */
 export type AnswerFiles = { files?: SentFile[][] }
 
-/** A question of an Ultimate the user answered at `at` (ms), with the answer; its pictures are left out. */
+/** A question of a BLD instance the user answered at `at` (ms), with the answer; its pictures are left out. */
 export type AnsweredAsk = { ask: UltimateAsk; answer: UltimateAnswer; at: number }
 
 /** A question an idle lane ended its last message with. It is only words in a chat: nothing here can answer it. */
@@ -100,7 +100,7 @@ export type AgentCall =
   | 'models/saveFamilies'
   | 'subagents/saveDefinition'
 
-/** The answer of a place's own Ultimate, or why there is none; `refused`: it surely did not do what was asked. */
+/** The answer of a place's own BLD instance, or why there is none; `refused`: it surely did not do what was asked. */
 export type UltimateSaid =
   | { state: 'answered'; answer: unknown }
   | { state: 'unavailable'; reason: string; refused?: true }
@@ -158,9 +158,9 @@ export type CockpitLaneService = {
   /** Whether the place's main lane, the one the user chose, rests on an error now, or has ended. */
   stopped(place: string): Promise<Stopped>
   /**
-   * Runs `[extension, action]` in the place's own Ultimate, once the project on its port is confirmed. The caller names only
+   * Runs `[extension, action]` in the place's own BLD instance, once the project on its port is confirmed. The caller names only
    * actions that read. The answer is that project's and unchecked: secrets are hidden and texts cut at 8000 characters.
-   * `unavailable` carries what that Ultimate said against it.
+   * `unavailable` carries what that BLD instance said against it.
    */
   ask(
     place: string,
@@ -169,7 +169,7 @@ export type CockpitLaneService = {
     signal: AbortSignal,
   ): Promise<UltimateSaid>
   /**
-   * Runs one `AgentCall`, and nothing else, in the place's own Ultimate, once the project on its port is confirmed. The answer
+   * Runs one `AgentCall`, and nothing else, in the place's own BLD instance, once the project on its port is confirmed. The answer
    * is exact, neither cut nor with secrets hidden, so that it can be saved back unchanged: keep it on the server. Before a
    * save the caller has admitted the user to write. An `unavailable` save that was not `refused` may still arrive.
    */
@@ -179,16 +179,16 @@ export type CockpitLaneService = {
     args: JsonValue,
     signal: AbortSignal,
   ): Promise<UltimateSaid>
-  /** Every model the place's own Ultimate knows, as its `GET /api/models` lists them, with whether it can use it. */
+  /** Every model the place's own BLD instance knows, as its `GET /api/models` lists them, with whether it can use it. */
   models(place: string, signal: AbortSignal): Promise<UltimateSaid>
-  /** The open to-dos of the place's own Ultimate, over the connection its work is read with. */
+  /** The open to-dos of the place's own BLD instance, over the connection its work is read with. */
   todos(
     place: string,
   ): Promise<{ state: 'known'; todos: Todo[] } | { state: 'unavailable'; reason: string }>
   /**
-   * The open questions of the place's own Ultimate: `reason` says why newer ones may be missing, `more` the qids of open ones left out
+   * The open questions of the place's own BLD instance: `reason` says why newer ones may be missing, `more` the qids of open ones left out
    * because there are too many, `readAt` when these were
-   * read if that is not now, and `checking` that they or their pictures are being read. `stopped`: it is not running on this machine and none of its questions are known. A place without an Ultimate has none.
+   * read if that is not now, and `checking` that they or their pictures are being read. `stopped`: it is not running on this machine and none of its questions are known. A place without a BLD instance has none.
    */
   questions(place: string): Promise<{
     asks: UltimateAsk[]
@@ -198,15 +198,15 @@ export type CockpitLaneService = {
     checking?: true
     stopped?: true
   }>
-  /** What the user answered to the place's own Ultimate, newest first, as far as its board still holds it. */
+  /** What the user answered to the place's own BLD instance, newest first, as far as its board still holds it. */
   answered(place: string): Promise<{ answered: AnsweredAsk[]; reason?: string; checking?: true }>
-  /** One picture an open question of an Ultimate names, base64. */
+  /** One picture an open question of a BLD instance names, base64. */
   picture(qid: string, hash: string): Promise<{ mimeType: string; data: string }>
   /**
-   * Answers one question through its Ultimate, which takes one answer: a repeated `key` first looks whether it arrived. `age` is how long ago
+   * Answers one question through its BLD instance, which takes one answer: a repeated `key` first looks whether it arrived. `age` is how long ago
    * it was first sent (ms): with it, a key the server may have forgotten is told from a new one. The caller has admitted the user to write. It is
    * refused when the question is not open, is not `revision`, or has a `why`. `unknown`: it may have arrived.
-   * It goes only once that Ultimate has every one of its `files`.
+   * It goes only once that BLD instance has every one of its `files`.
    * The answer to a to-do goes to the place's `@ultimate` as a message that quotes it, never twice, and once it arrived the to-do is
    * ticked; `open` says that this failed.
    */
@@ -218,8 +218,8 @@ export type CockpitLaneService = {
     age?: number,
   ): Promise<{ state: 'sent'; open?: true } | { state: 'refused' | 'unknown'; reason: string }>
   /**
-   * Ticks an open to-do in its Ultimate if it still is `revision`. The caller has admitted the user to write. `done` only when that
-   * Ultimate shows it closed; refused while scans are on when it asks for an approval; `closedAs` its words when they had changed just before. `unknown`: it may be closed. With `check` it only looks.
+   * Ticks an open to-do in its BLD instance if it still is `revision`. The caller has admitted the user to write. `done` only when that
+   * BLD instance shows it closed; refused while scans are on when it asks for an approval; `closedAs` its words when they had changed just before. `unknown`: it may be closed. With `check` it only looks.
    */
   finishTodo(
     qid: string,

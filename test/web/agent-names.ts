@@ -4,7 +4,7 @@ import { agentNameKey } from '../../web/src/sdk/agent.ts'
 
 type Agent = ReturnType<typeof createAgent>
 
-/** Checks exact live labels, as Ultimate's agent bridge does. Text queries see controls collapsed by snapshot(). */
+/** Checks exact live labels, as BLD's agent bridge does. Text queries see controls collapsed by snapshot(). */
 export async function expectDistinctAgentNames(agent: Agent, allowed = new Set<string>()) {
   const names = new Map<string, string>()
   const clashes: string[] = []

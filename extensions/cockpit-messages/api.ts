@@ -1,6 +1,6 @@
 /**
  * Agent to agent: what lanes write to each other through the public program `bld`. `LaneMessageEntry` is one message as a
- * row in a lane's chat, for the reader of an Ultimate's history.
+ * row in a lane's chat, for the reader of a BLD instance's history.
  */
 import { defineApi } from '../../shared/extension-api.ts'
 export { LaneMessageEntry } from './refs.ts'

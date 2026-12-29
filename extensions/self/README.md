@@ -1,8 +1,8 @@
-Ultimate's awareness of its own code: the replay-safe `restart` tool requests a type-checked core swap from the supervisor (`pnpm start`). Failed preparation returns diagnostics while the old core continues. The tool saves the next generation before activation; replay reports the running generation or activation rollback.
+BLD's awareness of its own code: the replay-safe `restart` tool requests a type-checked core swap from the supervisor (`pnpm start`). Failed preparation returns diagnostics while the old core continues. The tool saves the next generation before activation; replay reports the running generation or activation rollback.
 
 A landing that changed `server/`, `shared/`, `patches/` or `pnpm-lock.yaml` restarts the host by itself on a self-hosted checkout; call the tool for a core change landed any other way. `web/`, `extensions/` and `agents/` reload without a core swap.
 
-An isolated conversation must first land into the running Ultimate clone. Restart requires that clone to be clean and its HEAD to equal the workspace's saved landed commit; otherwise it asks you to land first. A shared conversation, including one in a project subdirectory, uses ordinary restart behavior.
+An isolated conversation must first land into the running BLD clone. Restart requires that clone to be clean and its HEAD to equal the workspace's saved landed commit; otherwise it asks you to land first. A shared conversation, including one in a project subdirectory, uses ordinary restart behavior.
 
 Restart affects all conversations. A restart first waits for the `onBeforeLoad` callbacks (the `update` extension's install of owed packages) and is refused when one fails. The `restart` tool and `POST /api/restart` then hold scheduling and give running tasks up to 90 seconds to finish their current step before swapping. At the deadline the HTTP request returns 409 and cancels the restart, while the tool proceeds with the swap. The tool excludes its own task from the wait, and stopping its conversation cancels a pending drain. Send `{ "force": true }` to `POST /api/restart` to skip waiting; reconnect to `/api/events` to observe readiness.
 

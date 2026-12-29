@@ -17,7 +17,7 @@ afterAll(async () => {
 const commit = (root: string, ...args: string[]) =>
   git(root, '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-q', ...args)
 
-/** A copy of Ultimate whose `main` has one commit of its own and lacks one new commit on origin. */
+/** A copy of BLD whose `main` has one commit of its own and lacks one new commit on origin. */
 async function diverged(home: string) {
   const root = await sourceCopy(home)
   // This repository's own project settings turn update off; the copy tests it with none.

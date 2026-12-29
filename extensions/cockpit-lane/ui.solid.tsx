@@ -28,7 +28,7 @@ export { ReopenButton, ReopenNote, useReopenings } from './reopen.solid.tsx'
 export { closedAgain, reopenings } from './reopening.web.ts'
 
 /**
- * What a conversation of another project's Ultimate does, in the words its own sidebar uses, so that the cockpit's
+ * What a conversation of another project's BLD instance does, in the words its own sidebar uses, so that the cockpit's
  * sidebar and chat never differ. All read the result of `WorkAction`: `openWork` is its work, `oldOf` its freshness when
  * that is old, `ultimateDoes` and `landerDoes` the word and state of the standing agents, `ultimateLaneState` the same as
  * a lane's state, `branchState` a branch's label and tone, `submissionOf` what a conversation has with the Lander, `helperState` and `helperWord` a helper's.

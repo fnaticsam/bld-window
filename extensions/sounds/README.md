@@ -74,7 +74,7 @@ The command receives the line as UTF-8 on stdin, followed by EOF. It must write 
 mono, at 24 kHz** to stdout, either headerless or in a RIFF/WAVE container (PCM format 1). WAV format and data chunks
 are checked; unsupported formats and truncated chunks are refused. Diagnostics belong on stderr. The command must
 exit successfully. Arguments are literal, with no `~`, variable or pipe expansion unless you explicitly run a shell.
-Use absolute paths for scripts and model files. Ultimate does not install a runtime or model, resample audio, or
+Use absolute paths for scripts and model files. BLD does not install a runtime or model, resample audio, or
 manage a daemon. Voice, rate and model selection belong to the command.
 
 A missing command, non-zero exit, invalid audio, oversized output (a 60-second PCM byte budget) or the deadline
@@ -94,7 +94,7 @@ dir=$(mktemp -d) || exit; trap 'rm -rf "$dir"' EXIT
 
 **Kokoro:** use your own kokoro-onnx or MLX runner that reads stdin and emits 24 kHz mono PCM16 or a matching WAV on
 stdout. It may be a client of an already-running service. Kokoro is not a Sounds dependency; model setup, output
-conversion and service lifecycle stay with that command, outside Ultimate.
+conversion and service lifecycle stay with that command, outside BLD.
 
 ## Sound of agents
 

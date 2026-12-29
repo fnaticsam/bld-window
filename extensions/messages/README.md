@@ -2,7 +2,7 @@ Durable messages between conversations, standing agents and the user. Built in a
 
 ## The model
 
-Ultimate's agents talk in five ways. Only two have a path back, a child's report and the user's answer, so no answer
+BLD's agents talk in five ways. Only two have a path back, a child's report and the user's answer, so no answer
 reaches anyone twice.
 
 1. **The one report.** A subagent or a branch is an async call. Its final answer is its one report to whoever
@@ -19,7 +19,7 @@ reaches anyone twice.
 4. **Automations only wake.** A schedule, event or context condition fires an input to the automation's subscribers,
    and nothing else. What a subscriber does with it is its own run.
 5. **Other projects.** One project's @ultimate reaches another's with `message {to: 'project:<name>'}`, and only
-   @ultimate crosses. It is one-way: an answer comes back as the other side's own one-way message. Guarantees hold inside one Ultimate; across
+   @ultimate crosses. It is one-way: an answer comes back as the other side's own one-way message. Guarantees hold inside one BLD instance; across
    machines they are left out to keep it simple.
 
 ### Observed live
@@ -171,7 +171,7 @@ the message is never the user's.
   answers it; a repeated key delivers once. `reply: true`, sent by an Ultimate from before messages were one-way, is
   refused with an error asking to update it, so its send fails at once instead of waiting.
 - **Back:** nothing goes back by itself. The other side answers, if it does, with a message of its own, so two
-  Ultimates never loop.
+  BLD instances never loop.
 
 `remote` is the action another instance's HTTP call reaches. A remote sender shows as
 `@ultimate@<project> on <machine>` with a globe mark.

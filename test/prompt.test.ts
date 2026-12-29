@@ -8,7 +8,7 @@ import { fauxServer, temp, removeTemp, until } from './helpers.ts'
 it('renders only enabled guidance, lists off building blocks, and adds self guidance live', async () => {
   const home = await temp()
   vi.stubEnv('PI_CODING_AGENT_DIR', join(home, 'pi'))
-  // Pi's personal instructions and skills stay with Pi; Ultimate's come from ~/.ultimate.
+  // Pi's personal instructions and skills stay with Pi; BLD's come from ~/.ultimate.
   for (const [dir, owner] of [
     ['pi', 'Pi'],
     ['.ultimate', 'Ultimate'],

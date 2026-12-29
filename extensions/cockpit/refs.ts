@@ -6,9 +6,9 @@ export type LeadKind = 'claude' | 'codex' | 'ultimate'
 
 /**
  * A project or a tool the cockpit can show, from settings. `docs` and `design` say whether it has those pages: both need
- * a repository to read, and a tool has no design system. `app` is the https origin of its own Ultimate, when settings give
+ * a repository to read, and a tool has no design system. `app` is the https origin of its own BLD instance, when settings give
  * one: `<app>/?conversation=<id>` opens a conversation there, and `&message=<id>` a question in it.
- * `leadName` is what its own Ultimate is called, when it has one.
+ * `leadName` is the name of the project's lead (`@ultimate`), when it has one.
  */
 export type Place = {
   id: string

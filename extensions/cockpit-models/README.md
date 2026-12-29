@@ -1,24 +1,24 @@
-Settings → Models & accounts in the cockpit: which model, and how much effort, each agent of a project's own Ultimate uses, and changing both; with `cockpit.accounts` set also which accounts new work uses on every host. `cockpit-frame` turns it on. It lists the places in `cockpit.places` that have an `ultimate`.
+Settings → Models & accounts in the cockpit: which model, and how much effort, each agent of a project's own BLD instance uses, and changing both; with `cockpit.accounts` set also which accounts new work uses on every host. `cockpit-frame` turns it on. It lists the places in `cockpit.places` that have an `ultimate`.
 
 ## What changes together
 
-Agents that name a model family run on that family's model, so they stand in one box and change together; the sheet lists the others under "Also changes", with the summaries or previews that follow the same family. All of it is computed from that project's own answer. Saving a family goes through that Ultimate's `models/saveFamilies`, which also moves its open top-level conversations on that family.
+Agents that name a model family run on that family's model, so they stand in one box and change together; the sheet lists the others under "Also changes", with the summaries or previews that follow the same family. All of it is computed from that project's own answer. Saving a family goes through that BLD instance's `models/saveFamilies`, which also moves its open top-level conversations on that family.
 
 An agent whose file pins a model is "Set on its own" and is saved with `subagents/saveDefinition`, in the project.
 
 ## What is never written
 
-- A file in the user's own agents folder, which every project shares, one that ships with Ultimate, one that is a link to a file outside the project, and an agent put together from several files.
+- A file in the user's own agents folder, which every project shares, one that ships with BLD, one that is a link to a file outside the project, and an agent put together from several files.
 - A file that would lose something: `saveDefinition` writes a fixed list of fields, so the file it would write is compared with the one there first (`definition-file.ts`).
-- Any family while that project's saved families have a mistake: Ultimate counts them as empty, and a save would replace them.
+- Any family while that project's saved families have a mistake: BLD counts them as empty, and a save would replace them.
 
 These can be opened, and say why they cannot be changed here.
 
 ## Saving
 
-`saveAgent` admits the owner to write, reads everything again, and refuses when the setting is not the one the page showed (`revision`). It then saves, reads once more, and says "saved" only when that reading has the chosen model and effort. Without that, it says "not saved" only if that Ultimate answered; a lost answer is unknown. One save per project runs at a time. Another program that saves between the reading and the save is not noticed: Ultimate's own actions have no such check.
+`saveAgent` admits the owner to write, reads everything again, and refuses when the setting is not the one the page showed (`revision`). It then saves, reads once more, and says "saved" only when that reading has the chosen model and effort. Without that, it says "not saved" only if that BLD instance answered; a lost answer is unknown. One save per project runs at a time. Another program that saves between the reading and the save is not noticed: BLD's own actions have no such check.
 
-Only models that Ultimate can use now are offered. While `~/.config/fleet/no-codex.json` names an `until` that is still to come, only Claude models are offered and accepted; a file without a full date, time and offset there counts as in force. An agent that already runs on something else is marked and left alone.
+Only models that BLD can use now are offered. While `~/.config/fleet/no-codex.json` names an `until` that is still to come, only Claude models are offered and accepted; a file without a full date, time and offset there counts as in force. An agent that already runs on something else is marked and left alone.
 
 ## The fleet
 
@@ -28,13 +28,13 @@ Off until `cockpit.accounts` is set in the cockpit project's `.ultimate/settings
 { "command": "/home/user/.local/bin/my-accounts", "project": "garden" }
 ```
 
-`command` is an absolute path to a regular file of this user that nobody else can write. `project` is the id of the place whose own Ultimate the command switches too; the command names that place by the same id in its results.
+`command` is an absolute path to a regular file of this user that nobody else can write. `project` is the id of the place whose own BLD instance the command switches too; the command names that place by the same id in its results.
 
 The first part runs that command and shows nothing it did not say. `fleet` is its `status`, `switch` one of its `use`, `claude` and `codex` with `--expect` and the revision the page showed, so a choice made elsewhere meanwhile is refused, not overwritten. Account names are checked against the last status and go as arguments, never through a shell.
 
 - A change can take minutes, so `switch` only starts it. The newest one is kept in `cockpit-models.switch`; a page that opens later shows it too. One runs at a time.
 - After a restart a change that was running is `interrupted`: the page says that its result is not known. Nothing repeats it but the owner.
-- "Saved" stands only where the command answered `saved`. What another host, the project's own Ultimate and the background workers still use is said beside it.
+- "Saved" stands only where the command answered `saved`. What another host, the project's own BLD instance and the background workers still use is said beside it.
 - While a dated rule against Codex runs, or is kept under "Claude only", Claude first asks once more and then passes `--lift-rule`. The server refuses it without that.
 - The notes of the command are for a terminal. `fleet-words.shared.ts` reads the reasons it knows from them and says the others in general words.
 
@@ -54,4 +54,4 @@ The first part runs that command and shows nothing it did not say. `fleet` is it
 
 ## Files
 
-`page.solid.tsx` is the section: each part of it is one component with its own files. `agents*.ts*` are the agents, `fleet*.ts*`, `switch*.ts*` and `asking.ts` the accounts of the fleet, `stuck.ts` the lanes that need the owner, `command.solid.tsx` a command to copy, `ui.solid.tsx` what the Inbox shows of them, `wanted.web.ts` the way from there to the sheet, `sheet.solid.tsx` the dialog of both, `choice.solid.tsx` the menu any part can use. The way to a project's Ultimate is `CockpitLaneApi.agents`, which runs only the five actions it names.
+`page.solid.tsx` is the section: each part of it is one component with its own files. `agents*.ts*` are the agents, `fleet*.ts*`, `switch*.ts*` and `asking.ts` the accounts of the fleet, `stuck.ts` the lanes that need the owner, `command.solid.tsx` a command to copy, `ui.solid.tsx` what the Inbox shows of them, `wanted.web.ts` the way from there to the sheet, `sheet.solid.tsx` the dialog of both, `choice.solid.tsx` the menu any part can use. The way to a project's BLD instance is `CockpitLaneApi.agents`, which runs only the five actions it names.

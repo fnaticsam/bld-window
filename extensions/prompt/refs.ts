@@ -1,7 +1,7 @@
 /** Prompt in the browser: the note on an input that says what changed since the conversation's last run. Browser-safe. */
 import type { ConversationId } from '@earendil-works/pi-durable'
 
-/** A landing a build brought: the branch `conversation` (absent for a commit made outside Ultimate) and its title. */
+/** A landing a build brought: the branch `conversation` (absent for a commit made outside BLD) and its title. */
 export type Landing = {
   conversation?: ConversationId
   title: string
@@ -16,6 +16,6 @@ export interface BuildNote {
   landed?: Landing[]
   /** Agent definitions whose instructions were re-applied. */
   instructions?: string[]
-  /** Project context files and Ultimate's docs that changed. */
+  /** Project context files and BLD's docs that changed. */
   docs?: string[]
 }

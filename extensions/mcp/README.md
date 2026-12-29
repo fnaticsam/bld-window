@@ -20,7 +20,7 @@ Connects the MCP servers in `mcpServers` and lets agents use their tools through
 }
 ```
 
-- **stdio:** `command`, optional `args`, `env` and `cwd` (default: the project root). The server inherits Ultimate's environment plus `env`.
+- **stdio:** `command`, optional `args`, `env` and `cwd` (default: the project root). The server inherits BLD's environment plus `env`.
 - **Streamable HTTP:** `url` and optional `headers`. The legacy SSE transport is not supported.
 - **Secrets:** `${NAME}` in `args`, `env`, `url` or `headers` is replaced by the secret `NAME` from the Secrets panel (⌘K → Secrets). Never write a token inline. Each such name is declared as a secret, so the Secrets panel lists it, set or missing, with the servers using it. A missing secret fails that server with its name and an Add button; saving it there connects the server again.
 - **Precedence:** user and project servers merge by name; a project entry replaces a user entry of the same name. Project servers run commands, so they load only once the project's setup is trusted (`host.projectSettings()` is empty before).
@@ -38,7 +38,7 @@ Calls are `replay: 'unsafe'`: a call interrupted by a restart is reported as int
 
 ## Lifecycle
 
-Servers connect when the server opens, each on its own: a failing one never blocks another or a turn. A failure or a dropped connection retries after 5 s, doubling up to 5 minutes. The servers close (stdio: the whole process group) when the extension reloads or Ultimate stops. A server's `tools/list_changed` notification refreshes its tool list.
+Servers connect when the server opens, each on its own: a failing one never blocks another or a turn. A failure or a dropped connection retries after 5 s, doubling up to 5 minutes. The servers close (stdio: the whole process group) when the extension reloads or BLD stops. A server's `tools/list_changed` notification refreshes its tool list.
 
 ## UI
 

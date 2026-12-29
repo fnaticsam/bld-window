@@ -85,7 +85,7 @@ it('clears and reruns a configured add command a crash interrupted', async () =>
   const started = join(paths.directory, 'started')
   const gate = join(paths.directory, 'gate')
   const idFile = join(paths.directory, 'id')
-  // The command registers the worktree, then hangs: the crash comes before Ultimate checks the branch out.
+  // The command registers the worktree, then hangs: the crash comes before BLD checks the branch out.
   const worktree = {
     path: join(paths.directory, 'trees', '{name}'),
     add: `git worktree add --detach {path} HEAD && echo add >> '${started}' && while [ ! -f '${gate}' ]; do sleep 0.05; done`,

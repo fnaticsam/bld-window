@@ -1,7 +1,7 @@
 # Writing extensions
 
-Almost everything in Ultimate is an extension: tools, prompt sections, tool renderers, the status line, panels, and
-whole apps, called surfaces. Even the Agent surface, the conversation you probably talk to Ultimate in, is one
+Almost everything in BLD is an extension: tools, prompt sections, tool renderers, the status line, panels, and
+whole apps, called surfaces. Even the Agent surface, the conversation you probably talk to the project's lead (`@ultimate`) in, is one
 (`agent`). The web core only provides the frame: a surface host, the primitives surfaces are built from, the live data
 layer, the transcript, the composer, and the command palette. New UI is a new extension folder. Copy the closest
 existing extension and change it, then open only the [topic](#topics) you need:
@@ -88,7 +88,7 @@ naming this section. To move one:
 4. A data provider becomes `provide(Point, (input) => createMemo(() => …))`: it gets the input as an accessor and
    returns one. A provider of UI is a component taking the input as props.
 
-Your own Ultimate can do it ("move my-extension to Solid, following extensions/README.md"): it checks the result with
+The lead can do it ("move my-extension to Solid, following extensions/README.md"): it checks the result with
 `node scripts/check-extension.ts <folder>` from its clone and looks at it in a preview.
 
 ## Tests
@@ -106,7 +106,7 @@ extensions directly to set them up. A test that exercises several extensions as 
 subject, stays in the top-level `test/` with the core's tests.
 
 In a user or project extension the `test/` folder is ignored the same way (no reload, no stylesheet classes), but
-Ultimate's `pnpm test` does not run it: run those tests with the runner of the repository that holds them.
+BLD's `pnpm test` does not run it: run those tests with the runner of the repository that holds them.
 
 ## Topics
 

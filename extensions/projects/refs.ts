@@ -1,4 +1,4 @@
-/** Projects in the browser: the Ultimate instances running on this machine, for the rail. Browser-safe. */
+/** Projects in the browser: the BLD instances running on this machine, for the rail. Browser-safe. */
 import { actionRef } from '../../shared/extension-api.ts'
 
 /**

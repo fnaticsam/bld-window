@@ -35,7 +35,7 @@ export type Question = {
 /** One message as the log stores it; a user's answer or dismissal carries who clicked it. */
 export type Message = {
   id: number
-  /** `remote`: another project's Ultimate, named by `remote`. */
+  /** `remote`: another project's BLD instance, named by `remote`. */
   from: ConversationId | 'user' | 'remote'
   to: ConversationId | 'user' | 'remote'
   text: string
@@ -56,7 +56,7 @@ export type Message = {
   routed?: EntryId
   /** A branch's report answering routed answers only: the starter's answer to it stays local. */
   echo?: true
-  /** The other project's Ultimate a `remote` side names. */
+  /** The other project's BLD instance a `remote` side names. */
   remote?: Remote
   /** The questions a reply-expected message to the user asks, answered on its card. */
   questions?: Question[]

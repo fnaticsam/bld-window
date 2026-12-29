@@ -4,7 +4,7 @@ import type { ActionContext } from '../../server/actions.ts'
 import { defineApi } from '../../shared/extension-api.ts'
 import type { Freshness, Lane, LaneLine, MainLead, Silence } from './refs.ts'
 
-/** One place's settings, checked. A `tool` is only its lanes and docs. `added`: not from settings but from `addPlace`. `ultimate` is the loopback port of its Ultimate, whose `@ultimate` is then a lane, and `app` the https origin where the owner opens that Ultimate. */
+/** One place's settings, checked. A `tool` is only its lanes and docs. `added`: not from settings but from `addPlace`. `ultimate` is the loopback port of its BLD instance, whose `@ultimate` is then a lane, and `app` the https origin where the owner opens that BLD instance. */
 export type PlaceSetting = {
   id: string
   title: string
@@ -79,7 +79,7 @@ export type CockpitService = {
   answered(place: string, lane: string, session: string, times: number[], line?: LaneLine): void
   /** Up to which message time (ms) the user has seen each chat of a place, by lane id. */
   seenIn(place: string): Promise<(lane: string) => number>
-  /** Remember that a place was active at `at` (ms), for activity `lanes` does not know: that of its own Ultimate. A time in the future is ignored. */
+  /** Remember that a place was active at `at` (ms), for activity `lanes` does not know: that of its own BLD instance. A time in the future is ignored. */
   activeAt(place: string, at: number): Promise<void>
 }
 /** The cockpit's shared service; `need` it, every cockpit extension requires `cockpit`. */

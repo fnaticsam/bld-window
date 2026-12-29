@@ -8,7 +8,7 @@ import { actionRef, docRef } from '../../shared/extension-api.ts'
 import { defineEvent } from '../../shared/events.ts'
 import type { AgentOrigin } from './types.ts'
 
-/** Where a definition file lives: shipped with Ultimate, in the user's home, or in the project. */
+/** Where a definition file lives: shipped with BLD, in the user's home, or in the project. */
 export type Source = 'builtin' | 'user' | 'project'
 /** Where a definition can be saved. */
 export type Scope = 'user' | 'project'

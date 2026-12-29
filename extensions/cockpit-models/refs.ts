@@ -1,10 +1,10 @@
-/** The models of the agents in each project's own Ultimate, and the accounts new work uses on every host. Browser-safe. */
+/** The models of the agents in each project's own BLD instance, and the accounts new work uses on every host. Browser-safe. */
 import { actionRef } from '../../shared/extension-api.ts'
 
-/** A project with an Ultimate of its own. */
+/** A project with its own BLD instance. */
 export type Project = { id: string; title: string }
 
-/** A model that Ultimate can use now: `ref` is `provider/id`, `efforts` the thinking levels it takes. */
+/** A model that BLD can use now: `ref` is `provider/id`, `efforts` the thinking levels it takes. */
 export type ModelChoice = { ref: string; name: string; efforts: string[] }
 
 /** The rule that no work runs on Codex: `until` (ms) when it ends, null when its file does not say. */
@@ -14,7 +14,7 @@ export type CodexOff = { until: number | null }
  * One choice of model and effort, and every agent that follows it. `effort` null: nothing sets it. `ownEffort` marks an
  * agent whose own file sets its effort, whatever is chosen here. `features` are the other things that follow it. `alone`:
  * it belongs to one agent only. `problem`: `codex` and `other` name what it runs on against the rule, `unusable` a model
- * that Ultimate cannot use now. `locked` is a sentence on why it cannot be changed here. `revision` names what was shown.
+ * that BLD cannot use now. `locked` is a sentence on why it cannot be changed here. `revision` names what was shown.
  */
 export type Setting = {
   id: string
@@ -35,10 +35,10 @@ export type Agents = { place: string } & (
   | { state: 'unavailable'; reason: string }
 )
 
-/** null → the projects with an Ultimate of their own, in the cockpit's order. */
+/** null → the projects with their own BLD instances, in the cockpit's order. */
 export const ProjectsAction = actionRef<null, { projects: Project[] }>('cockpit-models', 'projects')
 
-/** `{ place }` → what the agents of that project's Ultimate run on. */
+/** `{ place }` → what the agents of that project's BLD instance run on. */
 export const AgentsAction = actionRef<{ place: string }, Agents>('cockpit-models', 'agents')
 
 /**
@@ -119,7 +119,7 @@ export type FleetHost = {
 /**
  * What new work uses, read at `at` (ms). The first of `hosts` holds the choice; the others follow it. `until` (ms) is when
  * "Claude only" ends by itself, `rule` the date that allowing Codex would end early. `project` is the place
- * named in `cockpit.accounts`, with the account its own Ultimate runs on now, null when it did not say. `asksAgain`: the
+ * named in `cockpit.accounts`, with the account its own BLD instance runs on now, null when it did not say. `asksAgain`: the
  * command can check an account and ask lanes again; an older one cannot. `leftAt` (ms) is when what is left was read, null: not known. `off`: no `cockpit.accounts` is set.
  */
 export type Fleet =

@@ -1,4 +1,4 @@
-Launch, wake, stop, and restart Ultimate instances on this machine or a configured remote. Starting or waking a project in the UI opens its @ultimate on Agent.
+Launch, wake, stop, and restart BLD instances on this machine or a configured remote. Starting or waking a project in the UI opens its @ultimate on Agent.
 
 ## Actions
 
@@ -51,4 +51,4 @@ export default function managedInstances(host: ExtensionHost) {
 }
 ```
 
-Import the token from `extensions/launcher/api.ts` in the Ultimate installation. `start` receives `projectRoot`, `home`, `ultimateRoot`, and optional `port` and `env`. Start an Ultimate supervisor using that state directory; Launcher discovers its loopback port from `ultimate.lock` and waits for the matching project's HTTP stream. `stop` receives `projectRoot`, `home`, and the discovered `pid` and `url` when available. `restart` is optional and receives both sets of options; it must leave the process manager able to finish the restart after the old supervisor exits. Without `restart`, Launcher stops then starts siblings. Disabling the custom provider restores the built-in driver.
+Import the token from `extensions/launcher/api.ts` in the BLD installation. `start` receives `projectRoot`, `home`, `ultimateRoot`, and optional `port` and `env`. Start a BLD supervisor using that state directory; Launcher discovers its loopback port from `ultimate.lock` and waits for the matching project's HTTP stream. `stop` receives `projectRoot`, `home`, and the discovered `pid` and `url` when available. `restart` is optional and receives both sets of options; it must leave the process manager able to finish the restart after the old supervisor exits. Without `restart`, Launcher stops then starts siblings. Disabling the custom provider restores the built-in driver.

@@ -30,9 +30,9 @@ export type Question = {
 /**
  * An open ask. `lane` is the mailbox that asked, `label` what the user calls its lane when that differs; `laneId` is the live lane it belongs to, set only when exactly one
  * matches. `chat` starts the qid of every question of the session a card without words came from, set only when no lane has that session. `lead` is what leads it, null when that is not known. `place` is null when no place owns its lane. `ready` can be answered here, `pending` has an answer
- * being recorded, `terminal` is answered where it was asked, `chat` only in the Ultimate that asked it. `why` is the
- * reason for either, when it is known; for `terminal` it also says where to answer. `app` is where that Ultimate shows it, at `origin` when settings give its address. Its questions take typed answers too, and some may stay unanswered. `approval` is set only when the lane declared one,
- * `mayApprove` when an answer to a place's own Ultimate or to a terminal question could be one, and `asksApproval` when its words really ask for one,
+ * being recorded, `terminal` is answered where it was asked, `chat` only in the BLD instance that asked it. `why` is the
+ * reason for either, when it is known; for `terminal` it also says where to answer. `app` is where that BLD instance shows it, at `origin` when settings give its address. Its questions take typed answers too, and some may stay unanswered. `approval` is set only when the lane declared one,
+ * `mayApprove` when an answer to a place's own BLD instance or to a terminal question could be one, and `asksApproval` when its words really ask for one,
  * which only changes what the page says. `adds` is the sentence every answer carries. `project` is the title of its place.
  * `comments` says whether the ledger can take a comment. `prototype` is the prototype it is about. `permission` makes it
  * a permission dialog of a Claude Code session: `questions` then only holds its title, and `AnswerPermissionAction` answers it. `todo` makes it a to-do
@@ -112,9 +112,9 @@ export type Silent = Silence & {
 
 /**
  * `null` → every open ask, newest first, across all places: those in the question ledger, whose reading `freshness`
- * dates, those open only in a lane's terminal, and those a place's own Ultimate asked. `said` are the ones only asked in
- * the words of a chat. `unread` names the lanes whose question is missing here, `behind` those that show something else, so no line says it. `silent` are the lanes that take no messages. `stopped` are the places whose Ultimate is not running here, so questions it had open are not among the asks; that is no fault. With `checking` the terminals, chats and
- * Ultimates are still being read, so theirs may be missing for a few seconds.
+ * dates, those open only in a lane's terminal, and those a place's own BLD instance asked. `said` are the ones only asked in
+ * the words of a chat. `unread` names the lanes whose question is missing here, `behind` those that show something else, so no line says it. `silent` are the lanes that take no messages. `stopped` are the places whose BLD instance is not running here, so questions it had open are not among the asks; that is no fault. With `checking` the terminals, chats and
+ * BLD instances are still being read, so theirs may be missing for a few seconds.
  */
 export const AsksAction = actionRef<
   null,
@@ -135,7 +135,7 @@ export type Answered = { ask: Ask; picks: number[][]; comments: string[]; sentAt
 
 /**
  * `null` → what the user answered before, newest first, across all places: to cards in the question ledger and to the
- * places' own Ultimates. `missing` says whose answers cannot be read now; with `checking` some are still being read.
+ * places' own BLD instances. `missing` says whose answers cannot be read now; with `checking` some are still being read.
  */
 export const AnsweredAction = actionRef<
   null,
@@ -183,7 +183,7 @@ export const AnswerAction = actionRef<
 >('cockpit-inbox', 'answer')
 
 /**
- * Ticks a to-do in its own Ultimate if it still is `revision`. `done` only when that Ultimate shows it closed, `closedAs` its
+ * Ticks a to-do in its own BLD instance if it still is `revision`. `done` only when that BLD instance shows it closed, `closedAs` its
  * words when they had changed just before. `unknown`: it may be closed. With `check` it only looks and never sends.
  */
 export const FinishTodoAction = actionRef<

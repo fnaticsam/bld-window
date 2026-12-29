@@ -1,4 +1,4 @@
-/** Update: whether the clone Ultimate runs from is behind origin, for other extensions to report. */
+/** Update: whether the clone BLD runs from is behind origin, for other extensions to report. */
 import { defineApi } from '../../shared/extension-api.ts'
 import type { UpdateState } from './refs.ts'
 

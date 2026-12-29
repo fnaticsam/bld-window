@@ -20,6 +20,6 @@ instead of read (~$0.10).
   #N.` identity), plus one line asking for `ok`, without a `sessionId`, so Claude Code runs it in a one-shot process.
   Nothing is written to the transcript; the usage is added to @ultimate's (`accountResponse`).
 - After a ping it sleeps another 54 minutes and checks again. Each ping is a line in Activity (cache tokens read and written); a failed one is a red line, and the task ends until
-  @ultimate's next answer. A pause holds the scheduler, so nothing is sent while Ultimate is paused.
+  @ultimate's next answer. A pause holds the scheduler, so nothing is sent while BLD is paused.
 
 On by default; turn it off in Settings → Extensions (`keep-warm`). Pings spend your plan, so that switch is yours.

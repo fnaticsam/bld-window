@@ -81,7 +81,7 @@ their isolate, commit, and never push.
 
 A definition is Markdown with YAML frontmatter (parsed by Pi's `parseFrontmatter`); the body is the instructions. It is
 the profile subagents run with, turned into a child's configuration by `createChild`
-(`children.ts`) and `definitionAgent` (`lib/agents.ts`). `lib/agents.ts` reads `agents/` in Ultimate's clone, then
+(`children.ts`) and `definitionAgent` (`lib/agents.ts`). `lib/agents.ts` reads `agents/` in BLD's clone, then
 `~/.ultimate/agents/`, then the project's `.ultimate/agents/`; a later file overrides by name. Definitions are reread on
 every start, and editing one does not change the build id.
 

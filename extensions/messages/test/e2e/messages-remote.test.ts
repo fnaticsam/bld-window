@@ -26,7 +26,7 @@ const textOf = (content: unknown) =>
         .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
         .join('')
 
-/** One faux Ultimate whose @ultimate calls message with the JSON in `SEND <args>` inputs and echoes anything else. */
+/** One faux BLD instance whose @ultimate calls message with the JSON in `SEND <args>` inputs and echoes anything else. */
 async function ultimate(userHome: string, ultimateRoot: string, name: string) {
   const projectRoot = join(userHome, name)
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
@@ -80,7 +80,7 @@ it('messages another running Ultimate one-way, and its @ultimate answers with a 
       )
     ).wait(context)
   await tell(a, { to: 'project:beta', text: 'Did it land?' })
-  // B's @ultimate got it, from A's Ultimate, one-way, and read how to answer.
+  // B's @ultimate got it, from A's BLD, one-way, and read how to answer.
   await until(async () => (await b.log()).some((m) => m.from === 'remote'))
   const received = (await b.log()).find((m) => m.from === 'remote')!
   expect(received).toMatchObject({ to: b.agent, reply: false, remote: { project: 'alpha' } })

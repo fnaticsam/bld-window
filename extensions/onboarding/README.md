@@ -17,7 +17,7 @@ or the close button records completion without changing settings. Closing return
 
 ## Turning it off
 
-The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows Ultimate sets
+The extension is core tier, so `extensions.disable` ignores it. A machine whose user knows BLD sets
 `"onboarding": false` in `~/.ultimate/settings.json` (user settings only); ⌘K Get ready… still works.
 
 ## Actions

@@ -18,7 +18,7 @@ Reports are triaged as they land. You get an answer before anything is published
 
 ## Scope
 
-Ultimate runs on your machine: the server binds loopback only, and the UI is meant for the operator
+BLD runs on your machine: the server binds loopback only, and the UI is meant for the operator
 using it. On Linux it admits a local connection only from the account it runs as, or from root. The optional `tailscale` extension serves it over the tailnet, to the logins it allows. In
 scope is anything that lets a web page, a remote server or a repository break that boundary —
 
@@ -36,10 +36,10 @@ scope is anything that lets a web page, a remote server or a repository break th
 
 Out of scope:
 
-- a hostile process of the account Ultimate runs as, or of root or Docker, which equals root, and an extension the
+- a hostile process of the account BLD runs as, or of root or Docker, which equals root, and an extension the
   operator chose to install;
 - on macOS and other systems, any hostile process on the machine: they have no such account check;
-- a program that takes the port while Ultimate is not running;
+- a program that takes the port while BLD is not running;
 - the browser sandbox disabled with `ULTIMATE_CHROMIUM_SANDBOX=0` — the knob exists for environments
   where sandboxing cannot start, and turning it off there is the operator's call;
 - attacks that require the operator to hand over access: a prompt they paste, a link they accept;

@@ -487,7 +487,7 @@ it('reports a missing DNS name on a running daemon as a metadata error', async (
   expect(app.access.origins()).toEqual([])
   expect(await f.invocations()).toEqual([['status', '--json']])
 })
-// Seen on a Mac where Ultimate starts at login: without a terminal, the app's bundled binary tried to open its GUI
+// Seen on a Mac where BLD starts at login: without a terminal, the app's bundled binary tried to open its GUI
 // and printed that instead of status JSON.
 it('serves at login on a Mac by asking the app binary for its CLI', async () => {
   const f = await fixture({ macApp: true })

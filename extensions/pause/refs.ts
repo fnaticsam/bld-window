@@ -1,9 +1,9 @@
-/** Pause in the browser: whether this Ultimate is paused, what still runs, and Pause and Play. Browser-safe. */
+/** Pause in the browser: whether this BLD instance is paused, what still runs, and Pause and Play. Browser-safe. */
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { actionRef, docRef } from '../../shared/extension-api.ts'
 
 /**
- * The rate limit that paused Ultimate: the provider and model that answered with it, the error as Pi recorded it,
+ * The rate limit that paused BLD: the provider and model that answered with it, the error as Pi recorded it,
  * when (ms), and the conversation it first hit. Also the data of the `pause.limit` card in @ultimate's transcript.
  */
 export type RateLimit = {
@@ -26,7 +26,7 @@ export type PauseDocState = {
   /** The user pressed Pause during this pause: it never plays by itself. */
   manual?: boolean
   /**
-   * The user's setting: minutes after a rate-limit pause began that Ultimate presses Play by itself; `false` when the
+   * The user's setting: minutes after a rate-limit pause began that BLD instance presses Play by itself; `false` when the
    * user turned it off; unset is the default, 30 minutes.
    */
   autoPlay?: number | false
@@ -47,7 +47,7 @@ export type RunningTask = {
 export type PauseState = {
   paused: boolean
   since?: number
-  /** The rate limit that paused Ultimate, if one did. */
+  /** The rate limit that paused BLD, if one did. */
   limit?: RateLimit
   /** Minutes after a rate-limit pause began that Play is pressed by itself (30 unless the user changed it); unset is off. */
   autoPlay?: number
@@ -69,7 +69,7 @@ export const PauseAction = actionRef<null, PauseState>('pause', 'pause')
 /** Continue. Each run that was mid-turn when paused gets one "Paused for …" note. Returns the state. */
 export const PlayAction = actionRef<null, PauseState>('pause', 'play')
 /**
- * `{ minutes }`: play by itself that many minutes (1 to 1440) after a rate limit paused Ultimate, once per
+ * `{ minutes }`: play by itself that many minutes (1 to 1440) after a rate limit paused BLD, once per
  * pause; `null` turns it off. On until the user turns it off, 30 minutes by default. A pause the user pressed never
  * plays by itself. Returns the state.
  */
@@ -83,7 +83,7 @@ export type PauseNote = { since: number; until: number; finished?: boolean; auto
 
 /**
  * The `pause.held` entry in a subagent's parent, mid-turn when the subagent hit a rate limit: subagent `child` hit
- * `provider`'s limit for `model` at `at` (ms), and Ultimate is paused until Play.
+ * `provider`'s limit for `model` at `at` (ms), and BLD is paused until Play.
  */
 export type HeldNote = { child: ConversationId; provider: string; model: string; at: number }
 

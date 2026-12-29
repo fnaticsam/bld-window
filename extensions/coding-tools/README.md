@@ -23,9 +23,9 @@ in seconds and is read at each call; it must be positive and finite. A tripwire 
 how to request a longer explicit timeout. Both it and Pi's ordinary error for an explicit timeout first name
 `background: true` for servers and long runs, so an agent backgrounds a test suite instead of raising the timeout.
 
-An explicit `timeout` also applies to a background command. At the deadline Ultimate stops its process group and
+An explicit `timeout` also applies to a background command. At the deadline BLD stops its process group and
 reports a timeout to the owner with the log tail, even if a signal handler exits successfully. Background commands
-without an explicit limit can run until they exit, the conversation concludes or Ultimate restarts.
+without an explicit limit can run until they exit, the conversation concludes or BLD restarts.
 
 A bash call with `interruptible: true` (waits and polls: CI checks, deploys, a file appearing) ends early when a steer
 is queued in its conversation: the tool watches the conversation's `pi.inbox` and cancels the command, which kills its

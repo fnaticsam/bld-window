@@ -12,7 +12,7 @@ import { cleanEnv, temp } from '../helpers.ts'
 const run = promisify(execFile)
 const script = resolve('scripts/reset.ts')
 
-/** A user home with one project's Ultimate home holding state, a parked state and a worktree. */
+/** A user home with one project's BLD home holding state, a parked state and a worktree. */
 async function fixture() {
   const user = await temp('ultimate-reset-')
   const project = join(user, 'app')

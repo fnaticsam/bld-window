@@ -33,7 +33,7 @@ Dictation: a mic button in every prompt box records speech and puts its transcri
   every transcription writes the recording to a temp file and runs `sh -c '<command> "$1"'` with its path as the
   last argument, so the path is quoted and the command can carry flags or quotes of its own. The trimmed stdout is the
   transcript. The file keeps the browser's format (`recording.webm` with Opus, `recording.mp4` from Safari) and is
-  never converted: the command reads what it gets. It runs on the machine hosting Ultimate, not the one with the
+  never converted: the command reads what it gets. It runs on the machine hosting BLD, not the one with the
   microphone, and its temp folder is removed afterwards. A non-zero exit (with its stderr), empty output or 120 s
   without an answer fails the take with that reason; there is no fallback to OpenAI, and no key is needed. The cog's
   hint points the user at @ultimate to set it up. Errors do not repeat the command.

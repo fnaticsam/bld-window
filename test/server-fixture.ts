@@ -87,7 +87,7 @@ export async function fixture(extra = false, sources?: Record<string, string>, e
   )
   const options = {
     ultimateRoot,
-    // Explicit, so an inherited ULTIMATE_PROJECT (tests run from inside Ultimate) cannot add its project's extensions.
+    // Explicit, so an inherited ULTIMATE_PROJECT (tests run from inside BLD) cannot add its project's extensions.
     projectRoot: ultimateRoot,
     userHome: directory,
     home: join(directory, 'home'),

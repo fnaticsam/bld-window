@@ -1,13 +1,13 @@
-# Ultimate
+# BLD
 
-Ultimate is a local coding agent with a web UI, built on Pi Durable (`@earendil-works/pi-durable`). It runs this
-repository while it edits it: you are probably reading this as Ultimate, about to change yourself. Everything below
-tells you which change reloads how, so the conversation you are in keeps running.
+BLD is a local coding agent with a web UI, built on Pi Durable (`@earendil-works/pi-durable`). It runs this
+repository while it edits it: you are probably reading this as an agent in BLD, about to change it.
+Everything below tells you which change reloads how, so the conversation you are in keeps running.
 
 ## How work is organised
 
 @ultimate, branches, coordinators, notes and landings: README.md "How work is organised" explains how the user works with
-Ultimate; [extensions/lineage/README.md](extensions/lineage/README.md) has the mechanics.
+BLD; [extensions/lineage/README.md](extensions/lineage/README.md) has the mechanics.
 
 ## Layers and how they reload
 
@@ -49,7 +49,7 @@ Ask the user before you spend money or send a message to another project.
 
 ## Conventions
 
-- Commits made through Ultimate's `bash` tool carry an `Ultimate-Conversation: <id>` trailer.
+- Commits made through BLD's `bash` tool carry an `Ultimate-Conversation: <id>` trailer.
 - Pi is the role model: minimal, readable, malleable. Prefer platform features and existing dependencies; justify every
   new dependency in its commit message.
 - Public docs, prompts, agent definitions, skills and comments use generic names and examples ("the user", `my-app`),

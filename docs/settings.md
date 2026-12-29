@@ -67,7 +67,7 @@ order and the rest after them as before, so a new project does not move the ones
 project's `name` (or its folder name when unset); names that match nothing are ignored. It is read on every listing.
 
 A project can name the app it installs as and pin its port, so each project's Chrome or home-screen app keeps its own
-name, icon and origin. `app.name` (for example `"Ultimate - my-app"`) is the web manifest's `name` and `short_name`
+name, icon and origin. `app.name` (for example `"BLD - my-app"`) is the web manifest's `name` and `short_name`
 and the home-screen title; `app.icon` is a PNG path relative to the project (512×512 is best), served as the
 manifest's only icon, the favicon and the apple-touch icon. `app.tabIcon` is a PNG for the browser tab alone, such as
 one without a background, which a home screen would fill with black. Unset or unusable, each stays stock. Chrome reads them

@@ -1,4 +1,4 @@
-/** Pause: whether the user paused this Ultimate, for timers that start work outside the task scheduler. */
+/** Pause: whether the user paused this BLD instance, for timers that start work outside the task scheduler. */
 import { defineApi } from '../../shared/extension-api.ts'
 
 export type PauseService = {

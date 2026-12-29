@@ -19,5 +19,5 @@ export type Status = {
   extensions: { name: string; enabled: boolean; error?: string }[]
 }
 
-/** `{ since? }` (epoch ms, default 24 hours ago) → this Ultimate's status. Read-only. */
+/** `{ since? }` (epoch ms, default 24 hours ago) → this BLD instance's status. Read-only. */
 export const StatusAction = actionRef<{ since?: number }, Status>('status', 'status')

@@ -13,7 +13,7 @@ export type CockpitInboxService = {
   /**
    * What `AsksAction` answers, from the same shared reading. `ledger` names the asks the question ledger holds, those of
    * them the cockpit cannot read (`unreadable`), and dates its reading: only while that is fresh does an ask in neither
-   * list mean it was settled. `onBoard` maps an ask in the ledger to the same question on the board of a place's own Ultimate.
+   * list mean it was settled. `onBoard` maps an ask in the ledger to the same question on the board of a place's own BLD instance.
    */
   open(): Promise<{
     list: NonNullable<(typeof AsksAction)['result']>
@@ -26,7 +26,7 @@ export type CockpitInboxService = {
   }>
   /**
    * The ids of what this machine knows by itself to be open: the questions in the ledger and on the boards of the
-   * places' own Ultimates, and the permission requests in its own terminals, and the lanes that cannot follow an account switch. Cheap enough to ask every few seconds, to learn when `open` has something new.
+   * places' own BLD instances, and the permission requests in its own terminals, and the lanes that cannot follow an account switch. Cheap enough to ask every few seconds, to learn when `open` has something new.
    */
   openIds(): Promise<string[]>
 }

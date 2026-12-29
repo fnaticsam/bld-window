@@ -86,7 +86,7 @@ export default (host) => {
 }`,
 }
 
-/** A minimal Ultimate with the five extensions above and the real secrets extension. */
+/** A minimal BLD instance with the five extensions above and the real secrets extension. */
 async function start() {
   const root = await temp('ultimate-trace-')
   await linkDependencies(root)

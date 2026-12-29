@@ -69,11 +69,11 @@ What a page must know to draw them:
 
 ## The cockpits' own tokens
 
-The fleet app counts lanes, from their transcripts. An Ultimate's own model calls leave none, so `cockpits.ts` counts them from the call trace of every project's Ultimate on this computer and `panel.ts` adds them to the same project's tokens. Cockpits on other computers are missing.
+The fleet app counts lanes, from their transcripts. A BLD instance's own model calls leave none, so `cockpits.ts` counts them from the call trace of every project's BLD instance on this computer and `panel.ts` adds them to the same project's tokens. Cockpits on other computers are missing.
 
 - Every five minutes it reads the rows that are new since the last look, read-only and a few at a time, and keeps sums per hour for eight days in a document of the root conversation: numbers under a hash of the project's folder, never a text. The log names no project either.
 - A trace keeps its newest rows only, so the days before the first look can be incomplete. They count as `uncounted`, and so does everything while a trace could not be read, or is gone from a project that has run; the sums it had until then stay.
-- An Ultimate belongs to the place whose `repo` is its folder, or else to the one that lists its name in `lanes`.
+- A BLD instance belongs to the place whose `repo` is its folder, or else to the one that lists its name in `lanes`.
 - Only Claude and OpenAI models count, as in the rest of the card.
 - A call that failed or was stopped is missing without a mark: the trace keeps no token numbers for it.
 

@@ -1,4 +1,4 @@
-/** Launcher lets another extension supply the process manager for Ultimate instances. */
+/** Launcher lets another extension supply the process manager for BLD instances. */
 import { defineApi } from '../../shared/extension-api.ts'
 
 /** The project rail can show launcher controls when Projects is enabled. */
@@ -8,7 +8,7 @@ export const wants = ['projects']
 export type InstanceStartOptions = {
   /** Canonical project directory. */
   projectRoot: string
-  /** The project's Ultimate state directory. */
+  /** The project's BLD state directory. */
   home: string
   /** The installation containing `bin/ultimate.ts`. */
   ultimateRoot: string
@@ -22,7 +22,7 @@ export type InstanceStartOptions = {
 export type InstanceStopOptions = {
   /** Canonical project directory. */
   projectRoot: string
-  /** The project's Ultimate state directory. */
+  /** The project's BLD state directory. */
   home: string
   /** Supervisor PID from project discovery, if known. Verify it before signalling. */
   pid?: number
@@ -33,7 +33,7 @@ export type InstanceStopOptions = {
 /** Start options plus the discovered PID and URL of the instance to replace. */
 export type InstanceRestartOptions = InstanceStartOptions & Pick<InstanceStopOptions, 'pid' | 'url'>
 
-/** Manages Ultimate supervisors; Launcher verifies HTTP readiness independently. */
+/** Manages BLD supervisors; Launcher verifies HTTP readiness independently. */
 export interface InstanceDriverService {
   /** Short process-manager name shown in Launcher. */
   name?: string

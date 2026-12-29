@@ -8,7 +8,7 @@ import { temp } from '../../../test/helpers.ts'
 
 it('names the branches that landed between two commits, a worker under its branch', async () => {
   const cwd = await temp()
-  // commit-tree runs no hooks, so Ultimate's own trailer hook (set when this runs from its bash) stays out.
+  // commit-tree runs no hooks, so BLD's own trailer hook (set when this runs from its bash) stays out.
   const commit = async (subject: string, trailer?: number) => {
     await writeFile(join(cwd, 'file'), subject)
     await git(cwd, 'add', '.')

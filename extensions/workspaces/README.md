@@ -30,8 +30,8 @@ made in the project's settings; all three keys are optional:
 - `path`: where each checkout goes. `{name}` is `ult-<hash>-<conversationId>` (the lander's `ult-lander-<hash>`); the
   template must contain `{name}` and resolve to an absolute path (`~/` is expanded).
 - `add`: replaces `git worktree add`. It runs with `sh` in the source checkout, `{name}` and `{path}` filled in as
-  single shell words, and must leave a worktree of the source registered at `{path}`; Ultimate then checks out the
-  branch. After a failure or crash Ultimate clears the half-made checkout and runs it again, so it must be safe to
+  single shell words, and must leave a worktree of the source registered at `{path}`; BLD then checks out the
+  branch. After a failure or crash BLD clears the half-made checkout and runs it again, so it must be safe to
   repeat.
 - `remove`: replaces `git worktree remove`, run only on a checkout without modified or untracked files; it must leave
   `{path}` unregistered.
@@ -168,7 +168,7 @@ holding a lock any program can take (`landing-lock.ts`); checks, installs and pu
 - **Path:** `ultimate-landing.lock.db` in `git rev-parse --path-format=absolute --git-common-dir`, the same file for every
   worktree.
 - **Kind:** a SQLite `BEGIN EXCLUSIVE` transaction, ended with `ROLLBACK`; the file stays. `ultimate-landing.lock` beside
-  it names the holder's pid while Ultimate holds it.
+  it names the holder's pid while BLD holds it.
 - **Wait:** two minutes, then the landing fails with an error naming the lock.
 
 Git commands run by hand, and self-update, don't take it and can still collide with a landing. A host killed during a

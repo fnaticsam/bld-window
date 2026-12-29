@@ -17,11 +17,11 @@ identity or raw CLI output.
 ## Contract
 
 - **Upstream:** `earendil-works/pi-claude-code`, pinned to an immutable commit in `package.json` and patched in
-  `patches/`. Ultimate reuses its provider, status and environment helpers, process cleanup, streaming transport and
+  `patches/`. BLD reuses its provider, status and environment helpers, process cleanup, streaming transport and
   billing guard, minus its in-app OAuth login.
 - **Environment:** `PI_CLAUDE_CODE_COMMAND` selects the CLI executable, `PI_CLAUDE_CODE_CONFIG_DIR` its config
   directory. Requests default `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, so the CLI's auto-memory stays out of a conversation
-  that has Ultimate's own; set it to `0` in the launch environment or the hook to opt back in.
+  that has BLD's own; set it to `0` in the launch environment or the hook to opt back in.
 - **Per-conversation hook:** another extension can implement the optional `ClaudeCodeEnv` API (`api.ts`,
   `claude-code.env`) to set those variables per conversation, for example a project's own Claude Code config directory.
   Each distinct environment gets its own warm CLI process. The hook selects an environment only; it does not report

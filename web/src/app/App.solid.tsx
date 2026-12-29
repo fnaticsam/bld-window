@@ -180,6 +180,8 @@ export function App() {
     (state) => state.shared !== undefined && state.system !== undefined,
   )
   const shown = useStore((state) => state.ui.surface)
+  const [surfaceUsed, markSurfaceUsed] = createSignal(false)
+  const keepSurface = () => markSurfaceUsed(true)
   const viewed = useStore((state) => state.view !== undefined)
   const stack = (<div class="contents" />) as HTMLDivElement
   useDocumentTitle()
@@ -207,12 +209,6 @@ export function App() {
         })
     },
   )
-  createEffect(
-    () => ({ choice: streamHasSurfaceChoice(), surface: shown() }),
-    ({ choice, surface }) => {
-      if (choice && surface) writingAs('app', () => uiState.set(shellKeys.shownSurface, surface))
-    },
-  )
   createEffect(ready, (on) => (on ? installShortcuts() : undefined))
   createEffect(ready, (on) => (on ? installModifierHint() : undefined))
 
@@ -224,9 +220,9 @@ export function App() {
     () => {
       const items = surfaceItems(extensions())
       const home = items.find((item) => item.id === (ownSurface ?? HOME))
+      const behind = (surfaceUsed() ? shown() : (lastShown() ?? shown()))?.id
       const surface = dialog()
-        ? (items.find((item) => !item.modal && item.id === (shown()?.id ?? lastShown()?.id)) ??
-          home)
+        ? (items.find((item) => !item.modal && item.id === behind) ?? home)
         : resolved().surface
       return [surface, surface?.id === home?.id ? undefined : home].filter(
         (item): item is SurfaceItem => item !== undefined,
@@ -244,13 +240,28 @@ export function App() {
         ),
     },
   )
+  const settledSurface = () => !dialog() || surfaceUsed() || shown()?.id === (line()[0]?.id ?? HOME)
+  createEffect(
+    () => [streamHasSurfaceChoice(), chosen(), settledSurface() && shown()] as const,
+    ([choice, selected, surface]) => {
+      if (!surface) return
+      if (choice || selected) keepSurface()
+      if (choice) writingAs('app', () => uiState.set(shellKeys.shownSurface, surface))
+    },
+  )
   const showsShellBars = () => ready() && !embedded && !fillsWindow(line()[0])
   const outOfFlow = (extension: string, error: unknown, trace?: string) => (
     <StackedFailure error={error} extension={extension} stack={stack} trace={trace} />
   )
   return (
     <>
-      <div class="safe-area flex">
+      <div
+        class="safe-area flex"
+        ref={(shell) => {
+          for (const event of ['input', 'keydown', 'pointerdown'])
+            shell.addEventListener(event, keepSurface, { capture: true })
+        }}
+      >
         <Show when={showsShellBars()}>
           <Slot fallback={outOfFlow} name="shell.rail" />
         </Show>

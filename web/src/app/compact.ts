@@ -27,6 +27,7 @@ export function compactRows(
   trailingWork = false,
   quietEntry?: (entry: EntryRecord) => boolean,
   workEntry?: (entry: EntryRecord, entries: readonly EntryRecord[]) => boolean,
+  saysBetweenSteps = false,
 ): (CompactPart | WorkRun)[] {
   const rows: (CompactPart | WorkRun)[] = []
   let run: CompactPart[] = []
@@ -66,7 +67,11 @@ export function compactRows(
       continue
     }
     const { content } = message
-    const quiet = content.map((block) => block.type !== 'toolCall' || !visible(block))
+    const quiet = content.map((block) =>
+      block.type === 'toolCall'
+        ? !visible(block)
+        : !(saysBetweenSteps && block.type === 'text' && block.text.trim()),
+    )
     if (!quiet.includes(false)) {
       run.push({ entry })
       steps += stepsOf(content)

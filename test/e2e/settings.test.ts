@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { chromium } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Memory } from '../../extensions/lineage/api.ts'
 import { context } from '../../server/harness.ts'
@@ -14,6 +15,33 @@ beforeAll(async () => {
 })
 afterAll(async () => server?.close())
 const newPage = browserPages(chromium)
+
+async function delaySnapshot(page: Page) {
+  await page.addInitScript(() => {
+    const add = Reflect.get(EventTarget.prototype, 'addEventListener')
+    const release = new Promise<void>((done) => {
+      window.addEventListener('release-settings-ui', () => done(), { once: true })
+    })
+    EventTarget.prototype.addEventListener = function (name, handler, options) {
+      if (!(this instanceof EventSource) || name !== 'ui' || typeof handler !== 'function')
+        return add.call(this, name, handler, options)
+      add.call(
+        this,
+        name,
+        (event) =>
+          void release.then(() => {
+            handler.call(this, event)
+            document.documentElement.dataset.uiReleased = 'true'
+          }),
+        options,
+      )
+    }
+  })
+  return async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('release-settings-ui')))
+    await page.locator('html[data-ui-released]').waitFor({ state: 'attached' })
+  }
+}
 
 it('filters memory and switches tabs without losing the underlying Inbox draft', async () => {
   await server.harness.commit(async (tx) => {
@@ -31,8 +59,15 @@ it('filters memory and switches tabs without losing the underlying Inbox draft',
       updated: Date.now(),
     }
   }, context)
+  await post(server, '/api/ui', {
+    ops: [{ key: 'shell.shownSurface', value: { id: 'agent', title: 'Agent' } }],
+  })
   const page = await newPage({ reducedMotion: 'reduce' })
+  const release = await delaySnapshot(page)
+  await page.clock.install()
   await page.goto(server.url)
+  await page.locator('[data-surface="settings"]').waitFor()
+  await page.clock.fastForward(8000)
   await page.locator('[data-surface="board"]').click()
   const draft = page.getByPlaceholder('Add a to-do…')
   await draft.fill('First to-do')
@@ -46,6 +81,7 @@ it('filters memory and switches tabs without losing the underlying Inbox draft',
   await trigger.click()
   const dialog = page.locator('[data-settings-dialog]')
   await dialog.getByRole('tab', { name: 'Memory' }).click()
+  await release()
   const search = dialog.getByRole('textbox', { name: 'Filter memories' })
   await search.fill('PREVIEW')
   const other = dialog.locator('[data-memory="other"]')
@@ -68,7 +104,7 @@ it('filters memory and switches tabs without losing the underlying Inbox draft',
   expect(await name.inputValue()).toBe('EXAMPLE')
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
-  expect(await draft.inputValue()).toBe('Draft in progress')
+  expect((await draft.isVisible()) && (await draft.inputValue())).toBe('Draft in progress')
   expect(await trigger.evaluate((button) => button === document.activeElement)).toBe(true)
 })
 
@@ -81,7 +117,10 @@ it('restores the surface beneath Settings when a page opens with the dialog acti
     ],
   })
   const page = await newPage({ reducedMotion: 'reduce' })
+  const release = await delaySnapshot(page)
   await page.goto(server.url)
+  await page.locator('[data-surface="agent"][aria-current="page"]').waitFor()
+  await release()
   const dialog = page.locator('[data-settings-dialog]')
   await dialog.getByText('Plain text in', { exact: false }).waitFor()
   await page.keyboard.press('Escape')

@@ -130,6 +130,7 @@ export function EntriesTranscript(props: {
     entries,
     busy: () => props.busy && !props.isHeld,
     live: () => nothingLive,
+    saysBetweenSteps: true,
   })
   const [opened, setOpened] = createSignal<ReadonlySet<string>>(new Set())
   const [atEnd, setAtEnd] = createSignal(true)

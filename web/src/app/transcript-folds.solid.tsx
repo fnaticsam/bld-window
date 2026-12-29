@@ -463,6 +463,7 @@ export function useWorkRows(options: {
   busy: () => boolean
   live: () => LiveState
   always?: boolean
+  saysBetweenSteps?: boolean
 }) {
   const indexed = createMemo(() => indexTools(options.entries()))
   const tools = createMemo(() => options.live().tools)
@@ -504,6 +505,7 @@ export function useWorkRows(options: {
       workOnly(),
       folding?.quiet,
       folding ? (entry) => folding.work(entry, all) : undefined,
+      options.saysBetweenSteps,
     )
   })
   const [unanchoredStart, setUnanchoredStart] = createSignal(false)

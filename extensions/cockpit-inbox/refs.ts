@@ -38,7 +38,7 @@ export type Question = {
  * a permission dialog of a Claude Code session: `questions` then only holds its title, and `AnswerPermissionAction` answers it. `todo` makes it a to-do
  * of the user, and is the revision `FinishTodoAction` ticks it with, or null when only its own chat may close it. `move` makes it a card
  * the cockpit raised itself: the lane cannot follow an account switch without the user, and `questions` only holds its title.
- * `hiddenBytes` is how much longer its questions and labels are than shown, because secrets in them are hidden.
+ * `hiddenBytes` is how much longer its questions and options can be in an answer than shown, because secrets in them are hidden.
  * `offSince` is when its computer was last seen (ms), set while that computer does not answer.
  */
 export type Ask = {

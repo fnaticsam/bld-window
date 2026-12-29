@@ -6,6 +6,7 @@ import { readCards } from './ledger.ts'
 import type { Ledger, LedgerAsk, Reading } from './ledger.ts'
 import type { Stray, Waiting } from '../cockpit-lane/api.ts'
 import type { Ask, Unread } from './refs.ts'
+import { inTerminalAnswer } from './limits.shared.ts'
 import { askOfPermission } from './permission.shared.ts'
 import { askInTerminal, sessionOf, withSent } from './terminal.shared.ts'
 
@@ -68,10 +69,15 @@ const shownPicture = <P extends { alt: string; caption?: string }>(picture: P): 
   ...(picture.caption ? { caption: hideSecrets(picture.caption) } : {}),
 })
 
+const sentBytes = (text: string) => Buffer.byteLength(JSON.stringify(inTerminalAnswer(text)))
+
 const hiddenIn = ({ questions }: Ask) =>
   questions
-    .flatMap(({ question, options }) => [question, ...options.map(({ label }) => label)])
-    .map((text) => Buffer.byteLength(text) - Buffer.byteLength(hideSecrets(text)))
+    .flatMap(({ question, options }) => [
+      question,
+      ...options.flatMap(({ label, description }) => [label, description]),
+    ])
+    .map((text) => sentBytes(text) - sentBytes(hideSecrets(text)))
     .reduce((sum, bytes) => sum + Math.max(0, bytes), 0)
 
 const withoutSecrets = (ask: Ask): Ask => ({

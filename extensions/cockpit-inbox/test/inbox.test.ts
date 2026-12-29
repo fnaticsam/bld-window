@@ -271,6 +271,19 @@ it('hides a secret in what a question shows, and still sends the choice the ledg
   expect(run).toHaveBeenLastCalledWith('answer', [], { v: 3, ...second, actor, confirmed: true })
 })
 
+it('counts a hidden secret no shorter than an answer carries it', async () => {
+  const secret = `-----BEGIN PRIVATE KEY-----\n${'abcd\n'.repeat(40)}-----END PRIVATE KEY-----`
+  const [question] = card().questions
+  const { reader } = ledgerOf({
+    cards: v3(card({ questions: [{ ...question, question: secret }] })),
+  })
+  const shown = placed((await reader.shared()).asks[0], [])
+  const sent = (text: string) =>
+    Buffer.byteLength(JSON.stringify(text.replaceAll('\n', '\n      ')))
+  expect(shown.questions[0].question).not.toContain('abcd')
+  expect(shown.hiddenBytes).toBeGreaterThanOrEqual(sent(secret) - sent(shown.questions[0].question))
+})
+
 it('replays a lost answer after the question left the list, and explains a refusal', async () => {
   const accepted = ledgerOf({ cards: v3(), answer: { v: 2, decision: 'accepted' } })
   expect(await createAnswerer(accepted.run, accepted.reader, scans)(answer(), actor)).toEqual({

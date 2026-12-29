@@ -78,6 +78,7 @@ const otherLogin = () => 'Only the login that owns this cockpit can send. Sign i
 
 const questionChanged = notSent('This question changed', 'Read it again.')
 
+const tooLong = { say: () => 'It is too long for one message. Send it in parts.' }
 const refusals: Record<
   string,
   { say: (host: string) => string; reason?: string; heldForMs?: number }
@@ -91,7 +92,8 @@ const refusals: Record<
     reason: 'The switch could not be read. Try again.',
   },
   invalid_text: { say: () => 'It has a hidden or control character in it. Type that part again.' },
-  too_long: { say: () => 'It is too long for one message. Send it in parts.' },
+  too_long: tooLong,
+  answer_too_long: tooLong,
   lane_gone: { say: () => 'This session has ended.', heldForMs: 2 * minute },
   session_changed: {
     say: () => 'Another session runs in this lane now. Read its chat, then send again.',

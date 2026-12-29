@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { isAborted, settled } from '../../lib/errors.shared.ts'
 import { spawn } from '../../lib/spawn.ts'
@@ -31,7 +32,7 @@ const insideHome = (path: unknown): path is string =>
 
 export const COUNTER_FAILURE = 'The telemetry summary could not be read. Run bld check.'
 
-export function localTarget(setting: JsonValue | undefined, home: string) {
+export function localTarget(setting: JsonValue | undefined, home = homedir()) {
   const path = isLocal(setting) ? setting.summary : undefined
   return insideHome(path) ? { home, path } : { failure: COUNTER_FAILURE }
 }

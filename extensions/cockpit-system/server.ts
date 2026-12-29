@@ -76,7 +76,7 @@ export const actions = {
   panel: implementAction(PanelAction, async (_, ctx) => {
     const { local, read, setting, rows, places } = await sources(ctx)
     if (local) {
-      const target = localTarget(setting, ctx.host.userHome)
+      const target = localTarget(setting)
       const summary = 'failure' in target ? target : await readFleet(target, 'summary')
       return counterOf(summary, await places(), setting, await cockpitUse(ctx.host), Date.now())
     }

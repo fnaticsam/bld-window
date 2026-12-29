@@ -994,6 +994,13 @@ it('sends own words to a question with choices, and part of a card', async () =>
   ])
 })
 
+it('holds an answer that is too long in all and keeps its text', async () => {
+  const page = await shownInbox('q-long', { asks: [ask('q-long')] })
+  typeInto(page, 'Or type your own answer', '€'.repeat(8000))
+  expect(page.textContent).toMatch(/too long to send in one go, by about 7,738 characters/)
+  expect(page.querySelector('textarea')!.value).toHaveLength(8000)
+})
+
 it('says the ledger cannot be read also when an Ultimate has a question', async () => {
   const page = await shownInbox(undefined, {
     asks: [fromUltimate('board.ask:garden:31', { lane: 'Shed' })],

@@ -4,6 +4,7 @@ import { formatTime, keepLast, ROOT, useAction, useCopy } from '@/sdk/solid'
 import { Button } from '@/components/ui/button.solid.tsx'
 import { inProcess } from '../../lib/errors.shared.ts'
 import { wordsOf } from '../../lib/question-words.shared.ts'
+import type { Approval as ApprovalDialog } from '../cockpit-confirm/ui.solid.tsx'
 import { PicturesIn } from './answer-box.solid.tsx'
 import { sentWordsIn, wordsIn } from './attached.web.ts'
 import { ChatCard } from './chat-question.solid.tsx'
@@ -23,6 +24,7 @@ export { askerOf, AskMark, askTime } from './question-parts.solid.tsx'
 export const Card = (props: {
   ask: Ask
   picker?: OpenPicker
+  showApproval?: (approval: ApprovalDialog) => void
   place: string
   inChat?: boolean
   refresh: () => Promise<unknown>

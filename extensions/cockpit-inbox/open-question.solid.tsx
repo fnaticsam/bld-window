@@ -17,7 +17,7 @@ import { wordsOf } from '../../lib/question-words.shared.ts'
 import { deadline } from '../../lib/timers.shared.ts'
 import type { Cancel } from '../../lib/timers.shared.ts'
 import { CockpitNavigation } from '../cockpit/ui.solid.tsx'
-import { PicturesIn, Waiting } from './answer-box.solid.tsx'
+import { PicturesIn, TooLong, Waiting } from './answer-box.solid.tsx'
 import { Stars } from '../cockpit-confirm/ui.solid.tsx'
 import { mayBeApproval } from './approval.shared.ts'
 import { sentWordsIn, wordsIn } from './attached.web.ts'
@@ -63,6 +63,7 @@ import {
   OptionPicture,
   OwnPictures,
   OwnWords,
+  TooLongTogether,
   Preview,
   questionBox,
   readAgain,
@@ -723,6 +724,7 @@ function AnswerRow(props: { draft: Draft; at: number; isSent: boolean }) {
         <PicturesIn comment={typed()} isSent={props.isSent} />
         <Show when={!props.isSent}>
           <Waiting comment={typed()} />
+          <TooLong comment={typed()} />
         </Show>
       </span>
     </>
@@ -987,7 +989,8 @@ export function OpenQuestion(props: { ask: Ask; place: string; refresh: () => Pr
           </Show>
           <div class="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
             <Answers draft={draft()} onChange={goTo} />
-            <Show when={!ready() && !hasWordsToChoose(draft())}>
+            <TooLongTogether draft={draft()} />
+            <Show when={!ready() && left() && !hasWordsToChoose(draft())}>
               <Show
                 when={!takesPart(props.ask)}
                 fallback={

@@ -24,7 +24,7 @@ const mostQuestions = 64
 
 export const messages = {
   delegationOff: (answersOn: string) =>
-    `Answers from the cockpit are switched off. Run ${answersOn} in your own terminal on the ledger's machine.`,
+    `Answers to Claude Code from this window are switched off. Run ${answersOn} in your own terminal on the ledger's machine.`,
   forbidden: soNotSent(
     'The question ledger does not accept answers from this cockpit',
     'Answer in the lane instead.',

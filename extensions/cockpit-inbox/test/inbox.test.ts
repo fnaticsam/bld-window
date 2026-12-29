@@ -204,7 +204,7 @@ it('sends one confirmed answer, shares a repeat of the same key and refuses a ch
     message: messages.invalidChoice,
   })
   expect(run.mock.calls.filter(([verb]) => verb === 'answer')).toHaveLength(1)
-  expect(() => answer({ comments: ['x'.repeat(2001)] })).toThrow('form')
+  expect(() => answer({ comments: ['x'.repeat(8001)] })).toThrow('form')
   expect(() => actorOf(undefined)).toThrow('signed in')
 })
 

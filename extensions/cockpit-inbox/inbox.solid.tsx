@@ -25,7 +25,8 @@ import { shownLane } from '../../lib/lane-name.shared.ts'
 import { plainWords } from '../../lib/question-words.shared.ts'
 import { PlacesAction } from '../cockpit/refs.ts'
 import type { Asking, TerminalAsk } from '../cockpit/refs.ts'
-import { useScans } from '../cockpit-confirm/ui.solid.tsx'
+import { ApprovalBox, useScans } from '../cockpit-confirm/ui.solid.tsx'
+import type { Approval } from '../cockpit-confirm/ui.solid.tsx'
 import { LaneChat } from '../cockpit-lane/ui.solid.tsx'
 import { IconsAction } from '../cockpit-system/refs.ts'
 import {
@@ -805,6 +806,33 @@ export function LaneQuestions(props: {
     const asked = picker()
     return asked && storedDraft(askOfPicker(asked).qid)?.state !== 'sent' ? asked : undefined
   }
+  const [approving, setApproving] = createSignal<Approval>()
+  const showApproval = (asked: OpenPicker, approval: Approval) => {
+    const current = () => {
+      const now = openPicker()
+      return (
+        now?.session === asked.session &&
+        now.prompt === asked.prompt &&
+        now.revision === asked.revision
+      )
+    }
+    const refuse = () => ({
+      state: 'refused' as const,
+      message: `${approval.unsure ?? 'Nothing was sent.'} Read it again, then answer.`,
+    })
+    setApproving({
+      ...approval,
+      get unsure() {
+        return approval.unsure
+      },
+      deliver: async (proof) => (current() ? await approval.deliver(proof) : refuse()),
+      prepare: async () => (current() ? await approval.prepare() : refuse()),
+      onClose: () => {
+        setApproving(undefined)
+        approval.onClose()
+      },
+    })
+  }
   const open = createMemo(() => {
     const { asking } = props
     const known = read.asks().filter((ask) => ask.laneId === props.lane)
@@ -864,12 +892,14 @@ export function LaneQuestions(props: {
           <Card ask={besideChat(ask())} inChat place={props.place} refresh={read.refetch} />
         )}
       </For>
+      <Show when={approving()}>{(approval) => <ApprovalBox {...approval()} />}</Show>
       <Show when={openPicker()}>
         {(asked) => (
           <Card
             ask={besideChat(askOfPicker(asked()))}
             inChat
             picker={asked()}
+            showApproval={(approval) => showApproval(asked(), approval)}
             place={props.place}
             refresh={read.refetch}
           />

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button.solid.tsx'
 import { Markdown } from '@/components/markdown/markdown.solid.tsx'
 import { shownLane } from '../../lib/lane-name.shared.ts'
 import { wordsOf } from '../../lib/question-words.shared.ts'
+import type { Approval as ApprovalDialog } from '../cockpit-confirm/ui.solid.tsx'
 import {
   answeredIn,
   draftOf,
@@ -330,6 +331,7 @@ function Confirm(props: {
   ask: Ask
   mayPress: (event: MouseEvent) => boolean
   picker?: OpenPicker
+  showApproval?: (approval: ApprovalDialog) => void
   refresh: () => Promise<unknown>
 }) {
   const { draft, ready, busy, left, part, sentence, press, recheck, Box } = useSending(props)
@@ -378,13 +380,15 @@ function Confirm(props: {
               <span class="text-muted-foreground">
                 {hasWordsToChoose(draft())
                   ? readAgain(draft())
-                  : props.ask.questions.length > 1
-                    ? takesPart(props.ask)
-                      ? 'Answer at least one question'
-                      : toUnanswered()
-                    : props.ask.questions[0]?.options.length
-                      ? 'Choose an answer'
-                      : ''}
+                  : !left()
+                    ? ''
+                    : props.ask.questions.length > 1
+                      ? takesPart(props.ask)
+                        ? 'Answer at least one question'
+                        : toUnanswered()
+                      : props.ask.questions[0]?.options.length
+                        ? 'Choose an answer'
+                        : ''}
               </span>
             }
           >
@@ -429,6 +433,7 @@ function Confirm(props: {
 export function ChatCard(props: {
   ask: Ask
   picker?: OpenPicker
+  showApproval?: (approval: ApprovalDialog) => void
   place: string
   refresh: () => Promise<unknown>
 }) {
@@ -495,6 +500,7 @@ export function ChatCard(props: {
           ask={props.ask}
           mayPress={mayPress}
           picker={props.picker}
+          showApproval={props.showApproval}
           refresh={props.refresh}
         />
       </Show>

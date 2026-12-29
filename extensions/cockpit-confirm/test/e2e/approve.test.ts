@@ -274,6 +274,39 @@ it.each([
   })
 })
 
+it('keeps the approval open across a missing picker and does not answer a changed question', async () => {
+  const { page } = await openPage(cockpit, newPage, desktop, {}, picker)
+  await chat(page)
+  const choice = page.getByRole('radio', { name: /^The old one/ })
+  await choice.waitFor({ timeout: 25_000 })
+  await vi.waitFor(() => choice.check(), { timeout: 10_000, interval: 1600 })
+  await page.getByRole('button', { name: /^Send “The old one”/ }).click()
+  const signed = box(page).locator('[data-signed-text]')
+  await signed.waitFor()
+  const text = await signed.textContent()
+  const transcript = page.locator('[role="log"]')
+  await cockpit.session.offer()
+  await transcript
+    .locator('h3', { hasText: 'Which runner should go first?' })
+    .waitFor({ state: 'hidden' })
+  expect(await signed.allTextContents()).toEqual([text])
+  const changed = 'Which runner should go second?'
+  await cockpit.session.offer({
+    ...picker,
+    revision: 'd'.repeat(64),
+    questions: [{ ...picker.questions[0], question: changed }],
+  })
+  await transcript.locator('h3', { hasText: changed }).waitFor()
+  const sends: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/cockpit-lane/actions/send')) sends.push(request.url())
+  })
+  await approve(page)
+  await box(page).getByText('Nothing was sent. Read it again, then answer.').waitFor()
+  expect(sends).toEqual([])
+  expect(sent()).toBe(false)
+})
+
 it('leaves terminal questions and messages as they were while scans are off', async () => {
   const { page } = await openPage(cockpit, newPage, desktop, { state: 'off' }, picker)
   await chat(page)

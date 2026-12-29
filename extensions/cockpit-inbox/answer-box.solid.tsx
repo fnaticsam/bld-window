@@ -51,17 +51,21 @@ export const Waiting = (props: { comment: string; inBox?: boolean }) => (
   </For>
 )
 
+export const TooLong = (props: { comment: string }) => (
+  <Show when={tooLongBy(props.comment)}>
+    {(over) => (
+      <output class="mt-1 block text-[12px] text-warning">
+        Too long by {over().toLocaleString()} characters. Shorten it
+        {linesIn(props.comment) ? ' or remove a picture' : ''}.
+      </output>
+    )}
+  </Show>
+)
+
 export const AnswerNotes = (props: { comment: string }) => (
   <>
     <Waiting comment={props.comment} inBox />
-    <Show when={tooLongBy(props.comment)}>
-      {(over) => (
-        <output class="mt-1 block text-[12px] text-warning">
-          Too long by {over().toLocaleString()} characters. Shorten it
-          {linesIn(props.comment) ? ' or remove a picture' : ''}.
-        </output>
-      )}
-    </Show>
+    <TooLong comment={props.comment} />
   </>
 )
 

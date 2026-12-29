@@ -8,8 +8,9 @@ import { laneName, otherThan } from '../../lib/lane-name.shared.ts'
 import { plainWords, wordsOf } from '../../lib/question-words.shared.ts'
 import { CockpitNavigation, LeadMark } from '../cockpit/ui.solid.tsx'
 import { ApprovalBox, useScans } from '../cockpit-confirm/ui.solid.tsx'
+import type { Approval as ApprovalDialog } from '../cockpit-confirm/ui.solid.tsx'
 import { AnswerBox, AnswerNotes } from './answer-box.solid.tsx'
-import { hasPictures, picturesWord, wordsIn } from './attached.web.ts'
+import { hasPictures, picturesWord, togetherTooLongBy, tooLongBy, wordsIn } from './attached.web.ts'
 import {
   answeredIn,
   answerToApprove,
@@ -28,11 +29,10 @@ import {
   unsureOf,
 } from './drafts.web.ts'
 import type { Draft } from './drafts.web.ts'
-import { COMMENT_LIMIT } from './limits.shared.ts'
 import { spokenQuestion } from './exact.solid.tsx'
 import { failureOf, PictureView, shapeOf } from './pictures.solid.tsx'
 import type { Pictures, Slide } from './pictures.solid.tsx'
-import type { Answer, Ask, Question } from './refs.ts'
+import type { Ask, Question } from './refs.ts'
 import { throughLedger, throughTerminal } from './route.web.ts'
 import type { OpenPicker } from './route.web.ts'
 
@@ -299,7 +299,7 @@ function Spoken(props: { ask: Ask; at: number; name: string; notices?: HTMLEleme
               const { ask, at } = props
               return (words: string) => {
                 const before = draftOf(ask).comments[at]?.trimEnd()
-                comment(ask, at, `${before ? `${before} ` : ''}${words}`.slice(0, COMMENT_LIMIT))
+                comment(ask, at, `${before ? `${before} ` : ''}${words}`)
               }
             },
             level: () => {},
@@ -560,6 +560,17 @@ export function OwnPictures(props: { shown: Shown; pictures: Pictures; beside?: 
   )
 }
 
+export const TooLongTogether = (props: { draft: Draft }) => (
+  <Show when={togetherTooLongBy(props.draft)}>
+    {(over) => (
+      <output class="mt-1 block text-[12px] text-warning">
+        Your answer is too long to send in one go, by about {over().toLocaleString()} characters.
+        Shorten it. Your text stays here.
+      </output>
+    )}
+  </Show>
+)
+
 export function OwnWords(props: {
   ask: Ask
   at: number
@@ -603,7 +614,6 @@ export function OwnWords(props: {
               aria-label={label()}
               autoResize
               class={cn('block max-h-60 resize-none bg-card max-md:text-[16px]', props.class)}
-              maxlength={COMMENT_LIMIT}
               onValueChange={(text) => comment(props.ask, props.at, text)}
               placeholder={placeholder()}
               rows={1}
@@ -616,14 +626,9 @@ export function OwnWords(props: {
         {props.beside}
       </div>
       <div ref={setNotices} />
-      <Show when={takesWords(props.ask)}>
-        <AnswerNotes comment={typed()} />
-      </Show>
-      <Show when={!takesWords(props.ask) && typed().length >= COMMENT_LIMIT}>
-        <output class="mt-1 block text-[12px] text-warning">
-          This field is full. It holds {COMMENT_LIMIT.toLocaleString()} characters, and anything
-          after that is left out.
-        </output>
+      <AnswerNotes comment={typed()} />
+      <Show when={!tooLongBy(typed()) && typed().trim()}>
+        <TooLongTogether draft={draft()} />
       </Show>
       <Show when={!isComment() && draft().keptWords?.[props.at]}>
         {(kept) => (
@@ -718,6 +723,7 @@ export const TickInstead = (props: {
 export function useSending(props: {
   ask: Ask
   picker?: OpenPicker
+  showApproval?: (approval: ApprovalDialog) => void
   refresh: () => Promise<unknown>
 }) {
   const draft = () => draftOf(props.ask)
@@ -729,8 +735,26 @@ export function useSending(props: {
   }
   const scans = useScans()
   const route = () => (props.picker ? throughTerminal(props.picker) : throughLedger(props.ask))
-  const [approving, setApproving] = createSignal<Answer>()
-  const ask = () => setApproving(answerToApprove(props.ask))
+  const [approving, setApproving] = createSignal<ApprovalDialog>()
+  const ask = () => {
+    const answer = answerToApprove(props.ask)
+    if (!answer) return
+    const through = route()
+    const { refresh, showApproval: show = setApproving } = props
+    show({
+      deliver: (proof) => approve(answer, proof, through),
+      expect: { ...through.expect, revision: answer.revision },
+      onClose: () => {
+        setApproving(undefined)
+        void refresh()
+      },
+      prepare: () => prepare(answer, through),
+      get unsure() {
+        return unsureOf(answer)
+      },
+      where: through.where,
+    })
+  }
   return {
     draft,
     ready,
@@ -747,22 +771,6 @@ export function useSending(props: {
       props.ask.todo
         ? finishTodo(props.ask, props.refresh, true)
         : check(props.ask, route(), props.refresh),
-    Box: () => (
-      <Show when={approving()}>
-        {(answer) => (
-          <ApprovalBox
-            deliver={(proof) => approve(answer(), proof, route())}
-            expect={{ ...route().expect, revision: answer().revision }}
-            onClose={() => {
-              setApproving(undefined)
-              void props.refresh()
-            }}
-            prepare={() => prepare(answer(), route())}
-            unsure={unsureOf(answer())}
-            where={route().where}
-          />
-        )}
-      </Show>
-    ),
+    Box: () => <Show when={approving()}>{(approval) => <ApprovalBox {...approval()} />}</Show>,
   }
 }

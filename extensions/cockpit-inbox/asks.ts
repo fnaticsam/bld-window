@@ -68,8 +68,15 @@ const shownPicture = <P extends { alt: string; caption?: string }>(picture: P): 
   ...(picture.caption ? { caption: hideSecrets(picture.caption) } : {}),
 })
 
+const hiddenIn = ({ questions }: Ask) =>
+  questions
+    .flatMap(({ question, options }) => [question, ...options.map(({ label }) => label)])
+    .map((text) => Buffer.byteLength(text) - Buffer.byteLength(hideSecrets(text)))
+    .reduce((sum, bytes) => sum + Math.max(0, bytes), 0)
+
 const withoutSecrets = (ask: Ask): Ask => ({
   ...ask,
+  ...(hiddenIn(ask) ? { hiddenBytes: hiddenIn(ask) } : {}),
   approval: ask.approval && { ...ask.approval, action: hideSecrets(ask.approval.action) },
   questions: ask.questions.map((question) => ({
     ...question,

@@ -11,7 +11,7 @@ import { afterEarlierTry } from '../../lib/not-sent.shared.ts'
 import { ageOf, replyWasLost, whyFailed } from '../cockpit/ui.solid.tsx'
 import type { Confirmation, Delivered } from '../cockpit-confirm/refs.ts'
 import { mayBeApproval } from './approval.shared.ts'
-import { toSend, tooLongBy, wordsIn } from './attached.web.ts'
+import { togetherTooLongBy, toSend, tooLongBy, wordsIn } from './attached.web.ts'
 import { AnswerAction, FinishTodoAction, OutcomeAction } from './refs.ts'
 import type { Answer, Ask } from './refs.ts'
 import { isPicker } from './route.web.ts'
@@ -302,8 +302,7 @@ export const hasWordsToChoose = ({ picks, keptWords }: Draft) =>
 
 const canGo = ({ ask, state, comments }: Draft, at: number) =>
   state !== 'open' ||
-  !takesWords(ask) ||
-  (!notStored(comments[at] ?? '').length && !tooLongBy(comments[at] ?? ''))
+  (!tooLongBy(comments[at] ?? '') && (!takesWords(ask) || !notStored(comments[at] ?? '').length))
 
 const isGiven = ({ ask, picks, comments, keptWords }: Draft, at: number) =>
   picks[at].length > 0 ||
@@ -315,6 +314,7 @@ export const answeredIn = (draft: Draft) =>
 export const isComplete = (draft: Draft) =>
   draft.picks.every((_, at) => canGo(draft, at)) &&
   !hasWordsToChoose(draft) &&
+  !togetherTooLongBy(draft) &&
   answeredIn(draft) >= (takesPart(draft.ask) ? 1 : draft.picks.length)
 
 export const hasText = ({ comments }: Draft) => comments.some((text) => text.trim())

@@ -1,7 +1,7 @@
 import type { PlaceSetting } from '../cockpit/api.ts'
 import type { CockpitUse } from './cockpits.ts'
 import type { Reading } from './read.ts'
-import { amount, clean, fields, percent, time, WINDOW } from './readings.ts'
+import { amount, clean, count, fields, percent, time, WINDOW } from './readings.ts'
 import type { Fields } from './readings.ts'
 import type {
   AccountQuota,
@@ -123,13 +123,13 @@ type Window = {
 function tokenRow(value: unknown, steps: number): TokenRow {
   const [index, lane, input, output, cached, compactions] = array(value)
   const step = must(amount(index))
-  const all = must(amount(input))
-  const reread = must(amount(cached))
+  const all = must(count(input))
+  const reread = must(count(cached))
   must(Number.isInteger(step) && step < steps && reread <= all)
   return {
     step,
     id: matching(lane, ID),
-    values: [all + must(amount(output)), maybe(compactions, amount) ?? 0],
+    values: [all + must(count(output)), maybe(compactions, count) ?? 0],
     reread,
   }
 }
@@ -195,10 +195,10 @@ function withCockpits(window: Window, provider: Provider, use: CockpitUse, find:
 }
 
 type Merged = { since: number; changes: PanelChange[] }
-function mergedOf(reading: Reading, find: Finder, now: number): Merged | undefined {
+function mergedOf(reading: Reading, find: Finder, today: string, now: number): Merged | undefined {
   const { content, freshness } = part(reading, 'changes', 'change', now, (data) => {
     const changes = landed(data, find, now)
-    const days = daysOf(fields(data).days, 'projects', 1)
+    const days = daysOf(fields(data).days, 'projects', today)
     const isAll = changes.length >= sum(days.map(countOf))
     const isCounted = days.every(({ coverage }) => coverage === 'complete')
     const since = isAll && isCounted ? Date.parse(days[0].date) : changes.at(-1)?.at
@@ -250,9 +250,8 @@ function tokensOf(
   }
 }
 
-export function tokensSection(reading: Reading, places: Places, use: CockpitUse, now: number) {
-  const find = placeFinder(places)
-  const merged = mergedOf(reading, find, now)
+function tokensSection(reading: Reading, find: Finder, use: CockpitUse, day: string, now: number) {
+  const merged = mergedOf(reading, find, day, now)
   const counted = (provider: Provider, value: unknown) => {
     const windows = providerWindows(value, now)
     return (
@@ -287,20 +286,25 @@ type Day = {
   projects: { id: string; values: number[] }[]
 }
 
-function daysOf(value: unknown, name: 'projects' | 'output' | 'waiting', width: number): Day[] {
+function daysOf(value: unknown, name: 'projects' | 'output' | 'waiting', today: string): Day[] {
+  const width = name === 'projects' ? 1 : 2
   const days = rows(value).map((day): Day => {
-    const coverage = oneOf(day.coverage, ['complete', 'current', 'partial', 'missing'])
+    const date = matching(day.date, DATE)
+    const stated = oneOf(day.coverage, ['complete', 'current', 'partial', 'missing'])
+    const counted = array(day[name] ?? [])
+    const totals = [day.projects, day.output].flatMap((given) => array(given ?? []))
+    must(stated !== 'missing' || totals.length === 0)
+    const coverage = stated !== 'current' ? stated : date < today ? 'partial' : 'complete'
     return {
-      date: matching(day.date, DATE),
-      coverage:
-        day[name] === undefined ? 'missing' : coverage === 'current' ? 'complete' : coverage,
+      date,
+      coverage: day[name] === undefined ? 'missing' : coverage,
       missing: array(day.missing ?? []).map((id) => matching(id, ID)),
-      projects: array(day[name] ?? []).map((project) => {
+      projects: counted.map((project) => {
         const [id, ...values] = array(project)
         must(values.length >= width)
         return {
           id: matching(id, ID),
-          values: values.slice(0, width).map((count) => must(amount(count))),
+          values: values.slice(0, width).map((given) => must(count(given))),
         }
       }),
     }
@@ -385,7 +389,7 @@ function hourRow(value: unknown): Counted {
   const [hour, project, added, removed] = array(value)
   const step = must(amount(hour))
   must(Number.isInteger(step) && step < HOURS)
-  return { step, id: matching(project, ID), values: [must(amount(added)), must(amount(removed))] }
+  return { step, id: matching(project, ID), values: [must(count(added)), must(count(removed))] }
 }
 
 function hourChart(value: unknown, find: Finder, now: number): HourChart | null {
@@ -416,13 +420,13 @@ function hourChart(value: unknown, find: Finder, now: number): HourChart | null 
   }
 }
 
-export function codeSection(reading: Reading, find: Finder, now: number) {
+export function codeSection(reading: Reading, find: Finder, today: string, now: number) {
   return section(
     part(reading, 'code', 'code', now, (data) => {
       const buckets = fields(data).buckets
-      const days = daysOf(buckets, 'output', 2)
+      const days = daysOf(buckets, 'output', today)
       const waiting = rows(buckets).some((day) => day.waiting !== undefined)
-        ? daysOf(buckets, 'waiting', 2)
+        ? daysOf(buckets, 'waiting', today)
         : undefined
       return {
         hours: hourChart(fields(data).hour, find, now),
@@ -475,7 +479,7 @@ export function changesSection(
 ): Section<ChangesChart> {
   return section(
     part(reading, 'changes', 'change', now, (data, at) => {
-      const days = daysOf(fields(data).days, 'projects', 1)
+      const days = daysOf(fields(data).days, 'projects', calendar.date(now))
       const changes = landed(data, find, now)
       const { dates, coverage, counted } = inSteps(days, 14, (date) => date)
       const { shares, others } = sharesOf(counted, dates.length, 1, find)
@@ -567,8 +571,8 @@ export function panelOf(
     at: time(fields(reading.value).generatedAt, now),
     today: { date: calendar.date(now), timeZone: calendar.timeZone },
     own: places.flatMap(({ own }) => own ?? []),
-    tokens: tokensSection(reading, places, use, now),
-    code: codeSection(reading, find, now),
+    tokens: tokensSection(reading, find, use, calendar.date(now), now),
+    code: codeSection(reading, find, calendar.date(now), now),
     changes: changesSection(reading, find, calendar, now),
     quota: quotaSection(reading, now),
     machines: machinesPart(reading, kinds, now),

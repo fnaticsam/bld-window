@@ -37,7 +37,11 @@ export function counterOf(
 ): NonNullable<(typeof PanelAction)['result']> {
   const given = fields(reading.value)
   const listed = given.parts
-  const valid = given.schemaVersion === 1 && given.source === 'bld' && Array.isArray(listed)
+  const valid =
+    given.schemaVersion === 1 &&
+    given.source === 'bld' &&
+    Array.isArray(listed) &&
+    Object.keys(PARTS).some((part) => listed.includes(part))
   const local = places
     .filter(({ id }) => id !== 'other')
     .map((place, index) => ({ ...place, lanes: [`place${index}`] }))

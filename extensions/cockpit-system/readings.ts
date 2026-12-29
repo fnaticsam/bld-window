@@ -30,6 +30,7 @@ export const fields = (value: unknown): Fields =>
 export const list = (value: unknown): Fields[] => (Array.isArray(value) ? value.map(fields) : [])
 export const amount = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+export const count = (value: unknown) => (Number.isSafeInteger(value) ? amount(value) : null)
 export const percent = (value: unknown) => {
   const number = amount(value)
   return number !== null && number <= 100 ? number : null
@@ -319,9 +320,9 @@ export function activityPart(reading: Reading, now: number): ActivityPart {
         {
           id,
           label,
-          commits: amount(period.commits),
-          merged: amount(period.merges),
-          added: amount(period.lines_added),
+          commits: count(period.commits),
+          merged: count(period.merges),
+          added: count(period.lines_added),
           complete: stats.merges_complete === true,
         },
       ]
@@ -330,7 +331,7 @@ export function activityPart(reading: Reading, now: number): ActivityPart {
       .slice(-14)
       .flatMap(({ date, commits }) =>
         typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
-          ? [{ date, commits: amount(commits) }]
+          ? [{ date, commits: count(commits) }]
           : [],
       ),
   }

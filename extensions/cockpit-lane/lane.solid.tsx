@@ -150,7 +150,10 @@ const lastKnownOf = (last: Session, reason: string): Session => ({
     at: last.freshness.state === 'unavailable' ? 0 : last.freshness.at,
     reason,
   },
-  sending: { state: 'paused', reason: 'Your draft is kept until this chat answers again.' },
+  sending:
+    last.sending.state === 'unavailable'
+      ? last.sending
+      : { state: 'paused', reason: 'Your draft is kept until this chat answers again.' },
 })
 
 function Chat(

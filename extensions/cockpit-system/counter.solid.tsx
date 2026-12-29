@@ -38,8 +38,8 @@ export function CounterInfo() {
       >
         <h2 class={heading}>It stays on this computer</h2>
         <p>
-          bld counts from your agents’ chats on this computer. It keeps numbers and project names,
-          never the words, and sends nothing away.
+          bld counts from your agents’ chats on this computer. It keeps numbers, project names and
+          one-way hashes, never the words, and sends nothing away.
         </p>
         <hr class="my-3.5" />
         <h2 class={heading}>Switch off</h2>

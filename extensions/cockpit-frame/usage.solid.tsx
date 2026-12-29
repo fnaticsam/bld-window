@@ -103,7 +103,7 @@ function Provider(props: { usage: ProviderUsage; freshness: Freshness; now: numb
             {age()}
           </span>
         </span>
-        <span class="flex items-center gap-1.5 text-[11px] max-md:text-[12px] text-muted-foreground">
+        <span class="flex flex-wrap items-center gap-x-1.5 text-[11px] max-md:text-[12px] text-muted-foreground">
           <span class={cn('flex min-w-0', isLow(shown().inUse?.left ?? null) && 'text-error')}>
             <span class="truncate" title={shown().use}>
               {shown().use}

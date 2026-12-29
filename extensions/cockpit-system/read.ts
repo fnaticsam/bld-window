@@ -19,6 +19,7 @@ const LIMIT = 1024 * 1024
 const SUMMARY_LIMIT = 256 * 1024
 const TIMEOUT = 12_000
 const KEEP = 55_000
+const LOCAL_SUMMARY = /(^|\/)telemetry\/summary\.json$/
 const FLAGS = 'os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK'
 const EXIT = { oversized: 65, noSummary: 66, noDaemon: 69 }
 
@@ -35,7 +36,9 @@ export const COUNTER_FAILURE =
 
 export function localTarget(setting: JsonValue | undefined, home = homedir()) {
   const path = isLocal(setting) ? setting.summary : undefined
-  return insideHome(path) ? { home, path } : { failure: COUNTER_FAILURE }
+  return insideHome(path) && LOCAL_SUMMARY.test(path)
+    ? { home, path }
+    : { failure: COUNTER_FAILURE }
 }
 
 export function targetOf(
@@ -78,23 +81,29 @@ sys.stdout.buffer.write(wire)
 }
 
 const openThere = (path: string) =>
-  `os.open(os.path.join(os.path.expanduser('~'), ${JSON.stringify(path)}), ${FLAGS})`
+  `fd = os.open(os.path.join(os.path.expanduser('~'), ${JSON.stringify(path)}), ${FLAGS})`
 
-const openHere = (home: string, path: string) =>
-  path
-    .split('/')
-    .reduce(
-      (folder, name) => `os.open(${JSON.stringify(name)}, ${FLAGS}, dir_fd=${folder})`,
-      `os.open(${JSON.stringify(home)}, os.O_RDONLY)`,
-    )
+const openHere = (
+  home: string,
+  path: string,
+) => `*folders, name = ${JSON.stringify(path)}.split('/')
+    folder = os.open(${JSON.stringify(home)}, os.O_RDONLY | os.O_DIRECTORY)
+    for step in folders:
+        folder = os.open(step, ${FLAGS} | os.O_DIRECTORY, dir_fd=folder)
+    if not stat.S_ISREG(os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode):
+        sys.exit(${EXIT.noSummary})
+    fd = os.open(name, ${FLAGS}, dir_fd=folder)`
 
 const summaryProgram = (opened: string) => `import os, stat, sys
 try:
-    fd = ${opened}
+    ${opened}
 except OSError:
     sys.exit(${EXIT.noSummary})
-if not stat.S_ISREG(os.fstat(fd).st_mode):
+seen = os.fstat(fd)
+if not stat.S_ISREG(seen.st_mode):
     sys.exit(${EXIT.noSummary})
+if seen.st_size > ${SUMMARY_LIMIT}:
+    sys.exit(${EXIT.oversized})
 with open(fd, 'rb') as file:
     wire = file.read(${SUMMARY_LIMIT} + 1)
 if len(wire) > ${SUMMARY_LIMIT}:

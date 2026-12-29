@@ -31,7 +31,7 @@ A part whose setting is missing says it is not connected.
 
 ## Local telemetry
 
-`bld telemetry on` sets `cockpit.telemetry` to `{ "summary": ".bld/telemetry/summary.json" }`, without `host`. The page reads one plain file in this computer's home folder, at most 256 KB, without following links, not even for a folder on the way. It needs `python3`.
+`bld telemetry on` sets `cockpit.telemetry` to `{ "summary": ".bld/telemetry/summary.json" }`, without `host`; with `BLD_HOME` set, the path starts with that folder instead of `.bld`. The page reads only a `telemetry/summary.json` inside this computer's home folder, a plain file of at most 256 KB, without following links, not even for a folder on the way. It needs `python3`.
 Projects match place IDs exactly, not lanes; the cockpit's own calls match by repository. Unmatched counts go under Other.
 The page leaves out any part the counter does not supply. It keeps no chat text or change titles and shows no fleet data. The sidebar has no usage line, but it asks this extension once when it opens and can say "Reading usage" until the answer is there.
 `bld telemetry off` stops the counter and deletes its numbers, not your chats.
@@ -84,7 +84,7 @@ What a page must know to draw them:
 - **Matching.** A project of the summary belongs to the place that lists it in `lanes`, both in lowercase with anything but letters and digits as a dash, so the lane `my.app` has `my-app`. A lane with its own row comes first.
 - **Days.** Hours are moments, to show in the viewer's time. The 7 days of tokens are UTC days: format `startsAt + n * step` in UTC. The dates of code and changes are days in `today.timeZone`, already written as dates; never move them to another zone. Only a last date equal to `today.date` is today.
 - **Claude or Codex** exists for tokens only. A provider that was not read is null, and then so is `all`.
-- **Partly counted.** `coverage` says it per step of code and changes, `missing` names the projects a step of code lacks, `uncounted` for the first steps of tokens, `counted` per machine. A step whose coverage is `missing` holds 0 but means unknown.
+- **Partly counted.** `coverage` says it per step of code and changes, `missing` names the projects a step of code lacks, `uncounted` for the first steps of tokens, `counted` per machine. A step whose coverage is `missing` holds 0 but means unknown; a summary that has counts there is refused. A day the summary calls `current` is `partial` once that day is over.
 - **Lines per hour** are `code.content.hours`, null when the summary has none. An hour or project without lines is zero only when `isWhole`, and an hour that starts at or after `countedAt` is unknown, also when the summary has lines for it. They cover all work and tests, so they never add up to the days.
 - **Net code** is `added` minus `removed`, from the code counts of each day's `output` rows. Tests, and the broader totals in `projects`, are not in it. A day without `output` was not counted.
 - **Quota** comes from the summary, so an account can be minutes apart from the sidebar, which asks the fleet app itself. The ids are the same.

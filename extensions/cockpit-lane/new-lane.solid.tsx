@@ -1122,22 +1122,20 @@ function Box(props: { start: Start | undefined; onGo: (to: Going) => void }) {
         showCloseButton={false}
         style={{ '--keyboard': `${keyboard()}px` }}
       >
-        {() => (
-          <Switch>
-            <Match when={step() === 'wish'}>
-              <Wish onClose={close} onGo={props.onGo} place={place()} refused={refused()} />
-            </Match>
-            <Match when={step() === 'underway'}>
-              <Underway onClose={close} start={props.start!} />
-            </Match>
-            <Match when={step() === 'stopped'}>
-              <Stopped start={props.start!} />
-            </Match>
-            <Match when={step() === 'opened'}>
-              <Opened onGo={props.onGo} start={props.start!} />
-            </Match>
-          </Switch>
-        )}
+        <Switch>
+          <Match when={step() === 'wish'}>
+            <Wish onClose={close} onGo={props.onGo} place={place()} refused={refused()} />
+          </Match>
+          <Match when={step() === 'underway'}>
+            <Underway onClose={close} start={props.start!} />
+          </Match>
+          <Match when={step() === 'stopped'}>
+            <Stopped start={props.start!} />
+          </Match>
+          <Match when={step() === 'opened'}>
+            <Opened onGo={props.onGo} start={props.start!} />
+          </Match>
+        </Switch>
       </DialogContent>
     </Dialog>
   )

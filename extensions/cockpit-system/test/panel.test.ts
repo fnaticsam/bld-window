@@ -1,4 +1,4 @@
-import { mkdir, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
@@ -133,22 +133,50 @@ it("adds a cockpit's own calls once, and knows a project without merged changes"
 
 it('reads only a small plain summary inside home, without following links', async () => {
   const home = await temp()
-  await mkdir(join(home, 'counter'))
-  await writeFile(join(home, 'counter/good'), '{"schemaVersion":1}')
-  await writeFile(join(home, 'counter/big'), ' '.repeat(257 * 1024))
-  await symlink('good', join(home, 'counter/link'))
-  await symlink('counter', join(home, 'linked'))
-  const read = async (summary: string) => {
+  const [agreed, folder] = ['.bld/telemetry/summary.json', join(home, '.bld/telemetry')]
+  const file = join(home, agreed)
+  await mkdir(folder, { recursive: true })
+  await writeFile(file, '{"schemaVersion":1}')
+  await writeFile(join(folder, 'other.json'), '{}')
+  const read = async (summary = agreed) => {
     const target = localTarget({ summary }, home)
     return 'failure' in target ? target : ask(target, 'summary')
   }
-  expect(await read('counter/good')).toEqual({ value: { schemaVersion: 1 } })
-  for (const bad of [
-    '../counter/good',
-    '/counter/good',
-    'counter/link',
-    'linked/good',
-    'counter/big',
-  ])
-    expect(await read(bad)).toHaveProperty('failure', expect.stringContaining('bld check'))
+  const refused = async (summary?: string) =>
+    expect(await read(summary)).toHaveProperty('failure', expect.stringContaining('bld check'))
+  expect(await read()).toEqual({ value: { schemaVersion: 1 } })
+  const other = 'apps/my-bld/telemetry/summary.json'
+  await mkdir(join(home, 'apps/my-bld/telemetry'), { recursive: true })
+  await writeFile(join(home, other), '{"schemaVersion":2}')
+  expect(await read(other)).toEqual({ value: { schemaVersion: 2 } })
+  await mkdir(join(home, 'counter'))
+  await writeFile(join(home, 'counter/good'), '{}')
+  const outside = [`../${agreed}`, `/${agreed}`, `apps/../${agreed}`, join(home, agreed)]
+  for (const bad of [...outside, '.bld/telemetry/other.json', 'counter/good']) await refused(bad)
+  await rename(folder, join(home, 'moved'))
+  await symlink('../moved', folder)
+  await refused()
+  await rm(file)
+  await symlink('other.json', file)
+  await rm(folder)
+  await rename(join(home, 'moved'), folder)
+  await refused()
+  await rm(file)
+  await writeFile(file, '{}'.padEnd(257 * 1024))
+  await refused()
+})
+
+it('refuses contradictory days, broken counts and a summary without a known part', () => {
+  const changesOf = (coverage: string, count: number, date = '2026-01-05') => {
+    const days = [{ date, coverage, projects: [['p0', count]] }]
+    const changes = { state: 'ok', observedAt: at, data: { days, rows: [] } }
+    const reading = { value: { schemaVersion: 1, changes } }
+    return panelOf(reading, places, new Map(), setCalendar(undefined), now).changes.content
+  }
+  expect([changesOf('missing', 1), changesOf('complete', 1.6)]).toEqual([null, null])
+  expect(changesOf('current', 1)?.coverage).toEqual(['complete'])
+  expect(changesOf('current', 1, '2026-01-04')?.coverage).toEqual(['partial'])
+  const unknown = { value: { ...value, source: 'bld', parts: ['unknown'] } }
+  const { counter } = counterOf(unknown, [], {}, { allWholeSince: 0, used: [] }, now)
+  expect(counter?.problem).toContain('not supported')
 })

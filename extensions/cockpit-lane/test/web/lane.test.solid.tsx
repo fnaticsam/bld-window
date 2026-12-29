@@ -401,12 +401,12 @@ it('says that a lane left the list while its chat was open, and keeps its name a
 
 it('shows a chat seen before at once, as last known until the server answers', async () => {
   harness.answers['cockpit-lane/session'] = { ...session, sending: { state: 'ready' } }
-  await prefetch(SessionAction, { place: 'tools', lane: 'l-7' })
+  await prefetch(SessionAction, { place: 'tools', lane: 'l-8' })
   const later = Date.now() + 5 * 60_000
   const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
   onTestFinished(() => clock.mockRestore())
   harness.answers['cockpit-lane/session'] = new Promise(() => {})
-  const { container } = await show({ lane: 'l-7' })
+  const { container } = await show({ lane: 'l-8' })
   flush()
   expect(container.textContent).toContain('How are the tomatoes?')
   expect(container.textContent).toContain('Reading it again.')

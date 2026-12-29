@@ -40,7 +40,7 @@ Optional skills include [Grill Me](https://github.com/fnaticsam/bld/blob/main/sk
 
 The window is for one person. Only devices you let in can open it over your own Tailscale network. No public address. No account with us.
 
-- **Claude Code.** Your phone can read immediately. It can answer only after you say yes in a terminal. Approve during setup or run `bld answers on`.
+- **Claude Code.** Your phone can read immediately. It can answer only after you say yes in a terminal. Approve during setup or run `bld answers on`. For a joined computer, run `bld join` there.
 - **Pi Durable agents** have no such switch. A device you let in can answer them, write to them and pause them immediately.
 
 [Several computers](https://github.com/fnaticsam/bld/blob/main/docs/computers.md) can share one window for Claude Code.

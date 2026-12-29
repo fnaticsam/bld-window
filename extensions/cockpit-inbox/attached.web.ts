@@ -56,7 +56,7 @@ export function togetherTooLongBy({
     notes: (comments[at]?.trim() ?? '').replaceAll(indentedByLedger, '\n    '),
   }))
   const pictures = comments.flatMap((text) => partsOf(text).files).length * longestAdded
-  const block = JSON.stringify({ v: 1, answered_by: 'sam-card', answers })
+  const block = JSON.stringify({ v: 1, answered_by: 'own-card', answers })
   const rows = JSON.stringify(picks.map((chosen, at) => [...chosen, comments[at]?.trim() ?? '']))
   return Math.max(
     0,

@@ -55,14 +55,16 @@ function asSchema2(home: string) {
     UPDATE durable_schema SET version = 2`)
 }
 
-it('refuses a home with chapters before it touches the database, naming the bridge command', async () => {
-  const { root, home, open } = await project()
+it('refuses a home with chapters before it touches the database, naming the recovery step', async () => {
+  const { home, open } = await project()
   await (await open()).close()
   const before = await readFile(join(home, 'state.sqlite'))
   await writeFile(join(home, 'chapters.json'), '{}')
   await writeFile(join(home, 'project.json'), 'untouched')
   await expect(open()).rejects.toThrow(
-    `ULTIMATE_HOME='${home}' ULTIMATE_CLONE=~/.ultimate/clone-v2026.12.2 npx ultimate --ref v2026.12.2 '${root}'`,
+    `${home}\nBLD cannot convert this pre-v2 state (chapters.json).\n\n` +
+      'This check did not modify project history. The previous server may still be running. Stop it before copying or backing up the project home.\n' +
+      'BLD has no recovery tool yet. Ask for help from another working project because this project cannot open. Share the reason for refusal without including project data. Recover only on a separate, stopped copy of the entire project home.',
   )
   expect(await readFile(join(home, 'state.sqlite'))).toEqual(before)
   expect(await readFile(join(home, 'project.json'), 'utf8')).toBe('untouched')
@@ -74,7 +76,7 @@ it('refuses interrupted chapter switches and upgrades, naming what to do about e
   await mkdir(join(home, 'chapters'), { recursive: true })
   await expect(open()).rejects.toThrow('no chapters.json to say which chapter is active')
   await writeFile(join(home, 'v2-migration.json'), '{}')
-  await expect(open()).rejects.toThrow('v2-migration.json there is from before v2')
+  await expect(open()).rejects.toThrow('pre-v2 state (v2-migration.json)')
   await writeFile(join(home, 'pending-chapter.json'), '{}')
   await expect(open()).rejects.toThrow(join(home, 'pending-chapter.json'))
 })

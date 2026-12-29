@@ -91,11 +91,7 @@ const METADATA_ONLY = new Set([
 ])
 const SUMMARY_CHARACTER_LIMIT = 300
 const SUCCESSFUL_ROOT_CALL_REPEAT_WINDOW_MS = 60_000
-const comparableRootCallKey = (
-  call: Call,
-  parent: EventContext | null,
-  args: string | undefined,
-) =>
+const comparableRootCallKey = (call: Call, parent: EventContext | null, args: string | undefined) =>
   !parent && (call.kind === 'service' || (call.kind === 'action' && !call.sealed))
     ? `${call.name}\0${args ?? ''}`
     : undefined

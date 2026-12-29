@@ -1,10 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { projectHome } from '../lib/project-paths.ts'
 
-const BRIDGE = 'v2026.12.2'
-const NEEDS_BRIDGE = ['chapters.json', 'v2-migration.json']
+const PRE_V2_FILES = ['chapters.json', 'v2-migration.json']
 const REMOVED_TASK_KINDS = new Set([
   'acp.anchor',
   'acp.stop-concluded',
@@ -52,8 +50,6 @@ const REMOVED_TASK_KINDS = new Set([
   'voice-live.transcribe',
 ])
 
-const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
-
 function removedWork(database: string, installed: (kind: string) => boolean): string[] {
   if (!existsSync(database)) return []
   using db = new DatabaseSync(database, { readOnly: true, timeout: 5000 })
@@ -80,30 +76,24 @@ function removedWork(database: string, installed: (kind: string) => boolean): st
 }
 
 export function refusePreV2Home(
-  { home, projectRoot, userHome }: { home: string; projectRoot: string; userHome: string },
+  { home }: { home: string; projectRoot: string; userHome: string },
   database: string,
   installed: (kind: string) => boolean,
 ) {
-  const stopped = `Ultimate stopped before it opened the history in\n${home}`
-  const guide = 'migrations/2026.12.0-v2.md in the Ultimate clone has the details.'
+  const refusal = (reason: string) =>
+    new Error(
+      `BLD stopped before opening this older project history.\n${home}\n${reason}\n\nThis check did not modify project history. The previous server may still be running. Stop it before copying or backing up the project home.\nBLD has no recovery tool yet. Ask for help from another working project because this project cannot open. Share the reason for refusal without including project data. Recover only on a separate, stopped copy of the entire project home. Never open live data with an older release.\nSee migrations/2026.12.0-v2.md.`,
+    )
   const has = (name: string) => existsSync(join(home, name))
   if (has('pending-chapter.json'))
-    throw new Error(
-      `${stopped}\nA chapter switch was interrupted there. Move this file out of that folder:\n\n${join(home, 'pending-chapter.json')}\n\nYou stay in the chapter that was active. Then start Ultimate again for the next step.\n${guide}`,
-    )
-  const files = NEEDS_BRIDGE.filter(has)
+    throw refusal(`A chapter switch was interrupted.\n${join(home, 'pending-chapter.json')}`)
+  const files = PRE_V2_FILES.filter(has)
   if (!files.length && has('chapters'))
-    throw new Error(
-      `${stopped}\nIt has a chapters folder but no chapters.json to say which chapter is active.\nIf you never switched chapters, move the chapters folder out of there and start Ultimate again.\nIf you did, restore chapters.json from a backup first.\n${guide}`,
-    )
+    throw refusal('There is a chapters folder but no chapters.json to say which chapter is active.')
   const work = files.length ? [] : removedWork(database, installed)
   if (!files.length && !work.length) return
   const why = files.length
-    ? `${files.join(' and ')} there is from before v2, and this version cannot convert it.\nTo upgrade,`
-    : `It has unfinished work of features removed in v2: ${work.join(', ')}.\nTo keep that work, start the version you used before, let it finish, then start this one again.\nTo give it up,`
-  const ownHome =
-    home === projectHome(projectRoot, userHome) ? '' : `ULTIMATE_HOME=${quoted(home)} `
-  throw new Error(
-    `${stopped}\n${why} stop Ultimate and run ${BRIDGE} once from a clone of its own:\n\n${ownHome}ULTIMATE_CLONE=~/.ultimate/clone-${BRIDGE} npx ultimate --ref ${BRIDGE} ${quoted(projectRoot)}\n\nOnce your history is there, stop it and start Ultimate as usual. Leave the existing clone as it is.\n${guide}`,
-  )
+    ? `BLD cannot convert this pre-v2 state (${files.join(' and ')}).`
+    : `These unfinished tasks belong to features removed in v2: ${work.join(', ')}.`
+  throw refusal(why)
 }

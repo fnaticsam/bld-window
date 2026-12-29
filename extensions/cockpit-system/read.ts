@@ -30,7 +30,8 @@ const insideHome = (path: unknown): path is string =>
   /^[\w.-][\w. /-]{0,200}$/.test(path) &&
   !path.split('/').includes('..')
 
-export const COUNTER_FAILURE = 'The telemetry summary could not be read. Run bld check.'
+export const COUNTER_FAILURE =
+  'The telemetry summary could not be read. This is normal in the first five minutes after switching Telemetry on. After that, run bld check.'
 
 export function localTarget(setting: JsonValue | undefined, home = homedir()) {
   const path = isLocal(setting) ? setting.summary : undefined

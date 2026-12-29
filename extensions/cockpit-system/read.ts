@@ -10,7 +10,7 @@ const PATHS = {
 } as const
 
 export type Source = keyof typeof PATHS | 'summary'
-export type Target = { host: string; path: string }
+export type Target = { host: string; path: string } | { home: string; path: string }
 export type Answer = { value: unknown } | { failure: string; reached: boolean }
 export type Reading = { value?: unknown; failure?: string }
 
@@ -18,7 +18,23 @@ const LIMIT = 1024 * 1024
 const SUMMARY_LIMIT = 256 * 1024
 const TIMEOUT = 12_000
 const KEEP = 55_000
+const FLAGS = 'os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK'
 const EXIT = { oversized: 65, noSummary: 66, noDaemon: 69 }
+
+export const isLocal = (setting: JsonValue | undefined): setting is Record<string, JsonValue> =>
+  typeof setting === 'object' && setting !== null && !Array.isArray(setting) && !('host' in setting)
+
+const insideHome = (path: unknown): path is string =>
+  typeof path === 'string' &&
+  /^[\w.-][\w. /-]{0,200}$/.test(path) &&
+  !path.split('/').includes('..')
+
+export const COUNTER_FAILURE = 'The telemetry summary could not be read. Run bld check.'
+
+export function localTarget(setting: JsonValue | undefined, home: string) {
+  const path = isLocal(setting) ? setting.summary : undefined
+  return insideHome(path) ? { home, path } : { failure: COUNTER_FAILURE }
+}
 
 export function targetOf(
   setting: JsonValue | undefined,
@@ -29,11 +45,7 @@ export function targetOf(
     typeof setting === 'object' && setting && !Array.isArray(setting) ? setting : {}
   if (typeof host !== 'string' || !/^[a-z0-9][a-z0-9.-]{0,252}$/i.test(host))
     return { failure: 'Not connected. Set cockpit.telemetry.host to a plain host name.' }
-  if (
-    typeof path !== 'string' ||
-    !/^[\w.-][\w. /-]{0,200}$/.test(path) ||
-    path.split('/').includes('..')
-  )
+  if (!insideHome(path))
     return {
       failure: `Not connected. Set cockpit.telemetry.${key} to a path inside the home folder there.`,
     }
@@ -63,9 +75,20 @@ sys.stdout.buffer.write(wire)
 `
 }
 
-const summaryProgram = (path: string) => `import os, stat, sys
+const openThere = (path: string) =>
+  `os.open(os.path.join(os.path.expanduser('~'), ${JSON.stringify(path)}), ${FLAGS})`
+
+const openHere = (home: string, path: string) =>
+  path
+    .split('/')
+    .reduce(
+      (folder, name) => `os.open(${JSON.stringify(name)}, ${FLAGS}, dir_fd=${folder})`,
+      `os.open(${JSON.stringify(home)}, os.O_RDONLY)`,
+    )
+
+const summaryProgram = (opened: string) => `import os, stat, sys
 try:
-    fd = os.open(os.path.join(os.path.expanduser('~'), ${JSON.stringify(path)}), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = ${opened}
 except OSError:
     sys.exit(${EXIT.noSummary})
 if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -100,8 +123,8 @@ export function parseAnswer(host: string, wire: string): Answer {
   return parseJson(host, status && end > 0 ? wire.slice(end + 4) : '')
 }
 
-async function run(host: string, program: string) {
-  const child = spawn('ssh', [...sshReadOptions(host), '--', host, 'python3 -'], {
+async function run(command: string, args: string[], program: string) {
+  const child = spawn(command, args, {
     stdio: ['pipe', 'pipe', 'ignore'],
     signal: AbortSignal.timeout(TIMEOUT),
   })
@@ -125,11 +148,22 @@ async function run(host: string, program: string) {
   })
 }
 
-export async function ask({ host, path }: Target, source: Source): Promise<Answer> {
-  const program = source === 'summary' ? summaryProgram(path) : programFor(path, PATHS[source])
+export async function ask(target: Target, source: Source): Promise<Answer> {
+  if ('home' in target) {
+    const program = summaryProgram(openHere(target.home, target.path))
+    const { code, wire } = await run('python3', ['-IS', '-'], program).catch(() => ({
+      code: null,
+      wire: '',
+    }))
+    const answer = code === 0 ? parseJson('', wire) : undefined
+    return answer && 'value' in answer ? answer : { failure: COUNTER_FAILURE, reached: true }
+  }
+  const { host, path } = target
+  const program =
+    source === 'summary' ? summaryProgram(openThere(path)) : programFor(path, PATHS[source])
   let result
   try {
-    result = await run(host, program)
+    result = await run('ssh', [...sshReadOptions(host), '--', host, 'python3 -'], program)
   } catch (error) {
     if (!isAborted(error))
       return { failure: `ssh did not start here. Install it to read ${host}.`, reached: false }
@@ -161,7 +195,7 @@ export function fleetReader(read: typeof ask, now = Date.now) {
     item && now() - item.at < KEEP ? item : undefined
 
   async function one(target: Target, source: Source): Promise<Reading> {
-    const place = JSON.stringify([target.host, target.path])
+    const place = JSON.stringify('home' in target ? target : [target.host, target.path])
     const key = `${place}${source}`
     const fresh = recent(kept.get(key))
     if (fresh) return fresh.reading

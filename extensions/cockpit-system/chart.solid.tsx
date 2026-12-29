@@ -186,6 +186,9 @@ function Table(props: {
         <tr>
           <th scope="col">When</th>
           <For each={props.heads}>{(head) => <th scope="col">{head}</th>}</For>
+          <Show when={props.columns.some(({ waiting }) => waiting?.size)}>
+            <th scope="col">Not merged yet</th>
+          </Show>
           <For each={props.keys}>{(key) => <th scope="col">{look(key).name}</th>}</For>
         </tr>
       </thead>
@@ -197,12 +200,17 @@ function Table(props: {
                 {column().name}
                 {column().isShort || column().isPartial ? ', not complete' : ''}
               </th>
-              <td>{props.full(total(column().parts))}</td>
+              <td>{column().says?.all ?? props.full(total(column().parts))}</td>
               <For each={column().cells ?? []} keyed={false}>
                 {(cell) => <td>{cell()}</td>}
               </For>
+              <Show when={props.columns.some(({ waiting }) => waiting?.size)}>
+                <td>{column().waiting?.size ? props.full(total(column().waiting!)) : '—'}</td>
+              </Show>
               <For each={props.keys}>
-                {(key) => <td>{props.full(column().parts.get(key) ?? 0)}</td>}
+                {(key) => (
+                  <td>{column().says?.of(key) ?? props.full(column().parts.get(key) ?? 0)}</td>
+                )}
               </For>
             </tr>
           )}
@@ -230,6 +238,7 @@ export function BarChart(props: {
     equals: (a, b) => a.width === b.width && a.height === b.height,
   })
   const columns = () => props.chart.columns
+  const hasWaiting = () => columns().some(({ waiting }) => waiting?.size)
   const lit = () => litIn(props.chart.series, view.lit())
   const keys = createMemo(() => {
     const order = view.places().map(({ id }) => id)
@@ -244,9 +253,15 @@ export function BarChart(props: {
   const drawn = createMemo(() => {
     const { width, height } = size()
     const count = columns().length
-    const ups = columns().map(({ parts }) => spread(parts, true))
+    const edge = (column: Column, up: boolean) =>
+      sum(
+        [column.parts, column.waiting, column.removed].map((parts) =>
+          parts ? spread(parts, up) : 0,
+        ),
+      )
+    const ups = columns().map((column) => edge(column, true))
     const max = Math.max(0, ...ups)
-    const min = Math.min(0, ...columns().map(({ parts }) => spread(parts, false)))
+    const min = Math.min(0, ...columns().map((column) => edge(column, false)))
     const edges = { top: props.hasPeak ? 22 : 10, bottom: 24, right: 0 }
     const room = Math.max(40, height - edges.top - edges.bottom)
     const { ticks } = ticksOf(min, max, room < 110 ? 2 : 3)
@@ -260,24 +275,31 @@ export function BarChart(props: {
     const bar =
       slotWidth < 15 ? `(${pc(slot)} - 2px)` : `min(${count < 8 ? 36 : 24}px, ${pc(slot * 0.74)})`
     const left = (index: number) => `calc(${pc((index + 0.5) * slot)} - ${bar} / 2)`
-    const bars = columns().flatMap(({ parts, isShort }, index) => {
-      const order = stacked().filter((key) => parts.get(key))
-      const lastUp = order.findLast((key) => parts.get(key)! > 0)
-      const lastDown = order.findLast((key) => parts.get(key)! < 0)
+    const bars = columns().flatMap(({ parts, waiting, removed, isShort }, index) => {
+      const order = [
+        ...stacked().flatMap((key) =>
+          [parts, removed].flatMap((side) =>
+            side?.has(key) ? [{ key, value: side.get(key)!, waiting: false }] : [],
+          ),
+        ),
+        ...[...(waiting ?? [])].map(([key, value]) => ({ key, value, waiting: true })),
+      ]
+      const lastUp = order.findLastIndex(({ value }) => value > 0)
+      const lastDown = order.findLastIndex(({ value }) => value < 0)
       let up = zero
       let down = zero
-      return order.map((key) => {
-        const value = parts.get(key)!
+      return order.map(({ key, value, waiting: isWaiting }, layer) => {
         const tall = Math.abs(value) * scale
         const bottom = value > 0 ? up : down - tall
         if (value > 0) up += tall
         else down -= tall
-        const isEnd = key === (value > 0 ? lastUp : lastDown)
+        const isEnd = layer === (value > 0 ? lastUp : lastDown)
         const isTall = (tall * room) / 100 > 4
         return {
-          id: `${index} ${key ?? ''}`,
+          id: `${index} ${key ?? ''}${isWaiting ? ' waiting' : ''}${removed && value < 0 ? ' removed' : ''}`,
           key,
-          isShort,
+          isWaiting,
+          isShort: isShort && !isWaiting,
           look: isTall && (isEnd ? (value > 0 ? 'is-top' : 'is-foot') : 'has-gap'),
           style: { left: left(index), bottom: pc(bottom), height: pc(tall) },
         }
@@ -315,16 +337,24 @@ export function BarChart(props: {
     }
   })
   const readAt = (index: number): Readout => {
-    const { name, notes, parts } = columns()[index]
+    const { name, notes, parts, waiting, removed, says, isUnknown } = columns()[index]
     const first = lit()
-    const rows = [...parts].toSorted(
-      ([a, x], [b, y]) => Number(b === first) - Number(a === first) || Math.abs(y) - Math.abs(x),
+    const moved = (key: PlaceKey) =>
+      Math.abs(parts.get(key) ?? 0) + Math.abs(removed?.get(key) ?? 0)
+    const rows = [...new Set([...parts.keys(), ...(removed?.keys() ?? [])])].toSorted(
+      (a, b) => Number(b === first) - Number(a === first) || moved(b) - moved(a),
     )
     return {
       name,
-      all: `${props.full(total(parts))} ${props.unit}`,
-      notes,
-      rows: rows.map(([key, value]) => ({ key, value: props.full(value) })),
+      all:
+        hasWaiting() && isUnknown
+          ? 'Merged lines not counted'
+          : (says?.all ??
+            `${props.full(total(parts))} ${hasWaiting() ? 'merged ' : ''}${props.unit}`),
+      notes: waiting?.size
+        ? [`${props.full(total(waiting))} ${props.unit} not merged yet`, ...notes]
+        : notes,
+      rows: rows.map((key) => ({ key, value: says?.of(key) ?? props.full(parts.get(key)!) })),
     }
   }
   const table = () => (
@@ -378,7 +408,10 @@ export function BarChart(props: {
                   'tm-bar',
                   bar().look,
                   bar().isShort && 'is-short',
-                  lit() !== undefined && lit() !== bar().key && 'is-dim',
+                  bar().isWaiting && 'is-waiting',
+                  (bar().isWaiting ? view.lit() : lit()) !== undefined &&
+                    (bar().isWaiting ? view.lit() : lit()) !== bar().key &&
+                    'is-dim',
                 )}
                 style={{
                   ...bar().style,

@@ -4,7 +4,7 @@ import type { Freshness } from '../cockpit/refs.ts'
 import type { Reading } from './read.ts'
 import { clean, fields, freshness, list, percent, time, WINDOW } from './readings.ts'
 import type { Fields } from './readings.ts'
-import type { Machine, Part } from './refs.ts'
+import type { Machine, OwnRow, Part } from './refs.ts'
 
 export const DAY = 24 * 60 * 60_000
 export const ID = /^[a-z0-9][a-z0-9-]{0,80}$/
@@ -70,6 +70,26 @@ export function setIcons(setting: JsonValue | undefined): Map<string, string> {
       return [[id, icon]]
     }),
   )
+}
+
+export function setOwnRows(setting: JsonValue | undefined, places: { id: string }[]): OwnRow[] {
+  return Object.entries(fields(fields(setting).projects)).flatMap(([id, value]) => {
+    const { title, color } = fields(value)
+    if (title === undefined) return []
+    const name = `cockpit.telemetry.projects.${id}`
+    if (id === 'other' || id === 'nolane')
+      throw new Error(
+        `Take title out of ${name}: the summary keeps lines without a project under that name. Name the lane differently to give it a row.`,
+      )
+    if (!ID.test(id) || places.some((place) => place.id === id))
+      throw new Error(
+        `Take title out of ${name}, or name a lane there, in lowercase with dashes, that is not a place of its own.`,
+      )
+    if (typeof title !== 'string' || !title.trim()) throw new Error(`Set ${name}.title to a text.`)
+    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))
+      throw new Error(`Set ${name}.color to #rrggbb.`)
+    return [{ id, title, color }]
+  })
 }
 
 const KINDS = ['laptop', 'desktop', 'server'] as const

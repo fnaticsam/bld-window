@@ -23,6 +23,7 @@ import type { Page } from '../cockpit/ui.solid.tsx'
 import { ChangesBox } from './changes.solid.tsx'
 import { CodeBox } from './code.solid.tsx'
 import { changeColumns, codeColumns, gapsOf } from './columns.web.ts'
+import { CounterInfo, CounterPage } from './counter.solid.tsx'
 import { ago, MINUTE } from './figures.web.ts'
 import type { PlaceKey } from './figures.web.ts'
 import { Half, MachineBoxes } from './machines.solid.tsx'
@@ -188,10 +189,14 @@ export function TelemetryView(props: {
     },
   )
   const problems = createMemo(() =>
-    sharedReasons({ ...(props.panel && sectionsOf(props.panel)), ...props.fleet }),
+    props.panel?.counter
+      ? []
+      : sharedReasons({ ...(props.panel && sectionsOf(props.panel)), ...props.fleet }),
   )
+  const places = createMemo(() => [...props.places, ...(props.panel?.own ?? [])])
+  const icons = createMemo(() => new Map(Object.entries(props.icons)))
   const look = (key: PlaceKey) => {
-    const place = props.places.find(({ id }) => id === key)
+    const place = places().find(({ id }) => id === key)
     return place
       ? { name: place.title, color: place.color }
       : { name: key ?? 'Other', color: 'var(--cockpit-other)' }
@@ -202,8 +207,8 @@ export function TelemetryView(props: {
         ...props.view,
         now: () => props.now,
         timeZone: () => props.panel?.today.timeZone ?? 'UTC',
-        places: () => props.places,
-        icons: () => props.icons,
+        places,
+        icons,
         look,
         isSaid: (freshness) => reasonOf(freshness).some((reason) => problems().includes(reason)),
       }}
@@ -217,9 +222,13 @@ export function TelemetryView(props: {
       >
         <For each={problems()}>{(reason) => <Warning>{reason}</Warning>}</For>
         <Show fallback={<WaitingPanel error={props.error} />} when={props.panel}>
-          {(panel) => <PanelBoxes now={props.now} panel={panel()} />}
+          {(panel) => (
+            <Show fallback={<PanelBoxes now={props.now} panel={panel()} />} when={panel().counter}>
+              {(counter) => <CounterPage counter={counter()} panel={panel()} />}
+            </Show>
+          )}
         </Show>
-        <div class="tm-row is-three">
+        <div class="tm-row is-three" hidden={!!props.panel?.counter}>
           <Show
             fallback={
               <For each={['storage', 'costs', 'activity'] as const}>
@@ -249,7 +258,10 @@ export function TelemetryView(props: {
 export function SystemPage(props: { place: string; page: Page }) {
   const read = { conversation: ROOT, onError: keepLast }
   const panel = useAction(PanelAction, null, { ...read, every: MINUTE })
-  const fleet = useAction(FleetAction, null, { ...read, every: MINUTE })
+  const fleet = useAction(FleetAction, null, {
+    ...read,
+    every: () => (panel.data()?.counter ? undefined : MINUTE),
+  })
   const places = useAction(PlacesAction, null, read)
   const icons = useAction(IconsAction, null, read)
   const panelOldSince = useOldSince(panel.kept)
@@ -284,7 +296,10 @@ export function SystemPage(props: { place: string; page: Page }) {
             </span>
           )}
         </Show>
-        <Show when={shownPanel()}>
+        <Show when={shownPanel()?.counter}>
+          <CounterInfo />
+        </Show>
+        <Show when={shownPanel() && !shownPanel()?.counter}>
           <Toggle
             aria-label="Show the charts as tables"
             class="tm-as-tables"

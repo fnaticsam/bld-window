@@ -11,7 +11,7 @@ export function useUsage() {
   const { data, error, kept } = useAction(UsageAction, null, {
     conversation: ROOT,
     onError: keepLast,
-    every: () => (hasTelemetry() ? 60_000 : undefined),
+    every: (usage) => (hasTelemetry() && !usage?.hasNoSource ? 60_000 : undefined),
   })
   const oldSince = useOldSince(kept)
   const usage = createMemo(() => {
@@ -27,7 +27,7 @@ export function Foot(props: { place: string; page: Page }) {
   const part = () => (props.page.page === 'system' ? props.page.part : undefined)
   const href = (to?: 'usage' | 'storage') => hrefOf(props.place, { page: 'system', part: to })
   return (
-    <Show when={hasTelemetry()}>
+    <Show when={hasTelemetry() && !usage()?.hasNoSource}>
       <Meter
         error={error()?.message}
         freshness={usage()?.freshness}

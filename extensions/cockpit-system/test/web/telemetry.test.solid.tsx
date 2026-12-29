@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { renderSolid } from '../../../../test/web/solid-dom-setup.ts'
+import { codeColumns } from '../../columns.web.ts'
 import { panelOf } from '../../panel.ts'
 import { setCalendar } from '../../summary.ts'
 import { TelemetryView } from '../../system.solid.tsx'
@@ -27,4 +28,13 @@ it('says that a chosen project is part of Other, not that it used nothing', () =
   const props = { panel, fleet: undefined, places, now, view, icons: {} }
   const page = renderSolid(() => <TelemetryView {...props} />)
   expect(page.textContent).toContain('h is part of Other here.')
+})
+
+it('never shows an uncounted day as zero lines, and keeps a counted zero', () => {
+  const shares = [{ place: 'a', added: [0, 0], removed: [0, 0] }]
+  const rest = { missing: [[], []], others: { projects: 0, more: false }, rival: 0 }
+  const days = { ...rest, shares, dates: ['2026-01-04', '2026-01-05'] }
+  const chart = { ...days, coverage: ['missing' as const, 'complete' as const] }
+  const { columns } = codeColumns(chart, 'days', { date: '2026-01-05', timeZone: 'UTC' }, 0)
+  expect(columns.map(({ cells }) => cells![0])).toEqual(['—', '0'])
 })

@@ -1,10 +1,14 @@
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
 import { temp } from '../../../test/helpers.ts'
 import { readTrace } from '../cockpits.ts'
-import { panelOf } from '../panel.ts'
-import { setCalendar } from '../summary.ts'
+import { hourColumns } from '../columns.web.ts'
+import { counterOf } from '../counter.ts'
+import { panelOf, withOwnRows } from '../panel.ts'
+import { ask, localTarget } from '../read.ts'
+import { setCalendar, setOwnRows } from '../summary.ts'
 
 const at = '2026-01-05T10:00:00Z'
 const names = Array.from({ length: 8 }, (_, index) => `p${index}`)
@@ -39,6 +43,41 @@ it('names the seven biggest places, folds the rest into Other and loses no token
   expect(code).toMatchObject({ content: null, freshness: { state: 'unavailable' } })
 })
 
+it('gives a lane its own row, even a small one, and takes it out of its place', () => {
+  const [own, group] = [{ id: 'q-fan', title: 'Q', color: '#2563eb' }, ['p0', 'q.fan']]
+  const all = places.slice(0, 8).map((place, index) => (index ? place : { ...place, lanes: group }))
+  const mine = withOwnRows(all, setOwnRows({ projects: { p0: { color: 'x' }, 'q-fan': own } }, all))
+  const panel = panelOf({ value }, mine, new Map(), setCalendar(undefined), Date.parse(at))
+  const totals = panel.tokens.content!.all!.hours.shares.map(({ amounts }) => Math.max(...amounts))
+  expect([panel.own, totals]).toEqual([[own], [200, 198, 196, 194, 192, 190, 2, 374]])
+})
+
+const [now, zoom] = [Date.parse(at), [{ id: 'q-fan', title: 'Q', color: '#2563eb' }]]
+
+it("keeps a project's own calls when its only or first lane has a row", () => {
+  const sums = [{ hour: now - 3_600_000, provider: 'claude' as const, all: 5000, reread: 0 }]
+  const used = [{ wholeSince: 0, lastRow: 1, sums, root: '/home', name: 'Home app' }]
+  const use = { allWholeSince: 0, used }
+  for (const lanes of [['q.fan'], ['q.fan', 'p0']]) {
+    const mine = withOwnRows([{ id: 'home', title: 'Home', lanes, repo: '/home' }], zoom)
+    const { tokens } = panelOf({ value }, mine, new Map(), setCalendar(undefined), now, use)
+    expect(tokens.content!.claude!.hours.shares[0].place).toBe('home')
+  }
+})
+
+it('knows no lines after the cutoff, and names a row with only unmerged lines', () => {
+  const [output, waiting] = [names.map((lane) => [lane, 90, 0]), [['q-fan', 4, 0]]]
+  const buckets = [{ date: '2026-01-05', coverage: 'complete', output, waiting }]
+  const times = { startsAt: '2026-01-04T11:00:00Z', countedAt: '2026-01-05T09:00:00Z' }
+  const lines = [21, 22].map((hour) => [hour, 'p0', 9, 1])
+  const hour = { ...times, stepSeconds: 3600, steps: 24, coverage: 'complete', rows: lines }
+  const code = { state: 'ok', observedAt: at, data: { buckets, hour } }
+  const [reading, mine] = [{ value: { schemaVersion: 1, code } }, withOwnRows(places, zoom)]
+  const { content } = panelOf(reading, mine, new Map(), setCalendar(undefined), now).code
+  expect(hourColumns(content!.hours!, now).columns[22].isUnknown).toBe(true)
+  expect(content!.days).toMatchObject({ waiting: [{ place: 'q-fan' }], shares: { length: 7 } })
+})
+
 it('counts net code from the code of each day, without its tests or broader totals', () => {
   const day = { date: '2026-01-04', coverage: 'complete', projects: [['p0', 9, 900]] }
   const output = [
@@ -58,7 +97,6 @@ it('counts net code from the code of each day, without its tests or broader tota
 })
 
 it("adds a cockpit's own calls once, and knows a project without merged changes", async () => {
-  const now = Date.parse(at)
   const file = join(await temp(), 'trace.sqlite')
   using db = new DatabaseSync(file)
   db.exec('CREATE TABLE calls (at REAL, kind TEXT, name TEXT, result TEXT)')
@@ -81,4 +119,36 @@ it("adds a cockpit's own calls once, and knows a project without merged changes"
   const [first, second] = tokens.content!.claude!.hours.shares
   expect(first.amounts.filter(Boolean)).toEqual([100, 74])
   expect([first.merged, second.merged]).toEqual([1, 0])
+  const place = { id: 'p0', title: 'P', lanes: ['p1'], repo: '/project', color: '', prototypes: [] }
+  const twins = ['a--b', 'a-b'].map((id) => ({ ...place, id, repo: `/${id}` }))
+  const given = { value: { ...value, source: 'bld', parts: ['usage'] } }
+  const mine = (root: string) => ({ ...use, used: [{ ...used, root, name: 'P1' }] })
+  const local = counterOf(given, [place], {}, mine(place.repo), now)
+  const share = local.tokens.content!.all!.hours.shares.find((row) => row.place === 'p0')
+  expect(share?.amounts.filter(Boolean)).toEqual([200, 74])
+  expect(counterOf({ value }, [place], {}, use, now).tokens.content).toBeNull()
+  const apart = counterOf(given, twins, {}, mine('/a--b'), now)
+  expect(apart.tokens.content!.claude!.hours.shares.map((row) => row.place)).toEqual(['a--b', null])
+})
+
+it('reads only a small plain summary inside home, without following links', async () => {
+  const home = await temp()
+  await mkdir(join(home, 'counter'))
+  await writeFile(join(home, 'counter/good'), '{"schemaVersion":1}')
+  await writeFile(join(home, 'counter/big'), ' '.repeat(257 * 1024))
+  await symlink('good', join(home, 'counter/link'))
+  await symlink('counter', join(home, 'linked'))
+  const read = async (summary: string) => {
+    const target = localTarget({ summary }, home)
+    return 'failure' in target ? target : ask(target, 'summary')
+  }
+  expect(await read('counter/good')).toEqual({ value: { schemaVersion: 1 } })
+  for (const bad of [
+    '../counter/good',
+    '/counter/good',
+    'counter/link',
+    'linked/good',
+    'counter/big',
+  ])
+    expect(await read(bad)).toHaveProperty('failure', expect.stringContaining('bld check'))
 })

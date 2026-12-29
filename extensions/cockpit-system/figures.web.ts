@@ -7,12 +7,16 @@ export type Column = {
   name: string
   tick: string
   parts: Parts
+  waiting?: Parts
+  removed?: Parts
+  says?: { all?: string; of: (key: PlaceKey) => string | undefined }
   notes: string[]
   cells?: string[]
   isNow?: boolean
   isShort?: boolean
   isPartial?: boolean
   isUnknown?: boolean
+  knows?: (key: PlaceKey | undefined) => boolean
 }
 
 export const MINUTE = 60_000
@@ -77,6 +81,7 @@ const withTenths = new Intl.NumberFormat('en-US', { notation: 'compact', maximum
 const sign = (value: number) => (value > 0 ? '+' : value < 0 ? MINUS : '')
 export const whole = (value: number) => grouped.format(Math.abs(value))
 export const signed = (value: number) => sign(value) + whole(value)
+export const both = (added: number, removed: number) => `+${whole(added)} ${MINUS}${whole(removed)}`
 export const tokens = (value: number) => compact.format(value).replace('K', 'k')
 export const short = (value: number) =>
   (value < 0 ? MINUS : '') + withTenths.format(Math.abs(value)).replace('K', 'k')

@@ -17,6 +17,7 @@ import {
   othersText,
   roughly,
   runsOf,
+  several,
   signed,
   sum,
   todayIn,
@@ -89,13 +90,13 @@ function useSeries(series: () => Series) {
 
 function CodeTile(props: {
   days: ReturnType<typeof codeColumns>
-  coverage: string[]
   at: number
   written: number | null
 }) {
   const view = useTelemetry()
   const { amounts, color, lit, who } = useSeries(() => props.days.series)
-  const known = () => amounts().map((net, day) => (props.coverage[day] === 'missing' ? null : net))
+  const known = () =>
+    amounts().map((net, day) => (props.days.columns[day].knows?.(lit()) ? net : null))
   const counted = () =>
     known()
       .slice(-7)
@@ -110,8 +111,8 @@ function CodeTile(props: {
   return (
     <>
       <span class="tm-big">
-        <b>{roughly(sum(amounts().slice(-7))) || '0'}</b> lines
-        {counted() < 7 ? ` in ${counted()} days` : ''}
+        <b>{counted() ? roughly(sum(amounts().slice(-7))) || '0' : '—'}</b> lines
+        {counted() && counted() < 7 ? ` in ${several(counted(), 'day')}` : ''}
       </span>
       <svg
         aria-hidden="true"
@@ -132,7 +133,7 @@ function CodeTile(props: {
       <span class="tm-sub">
         <span>
           {who()}
-          {todayIn(props.days.columns)
+          {todayIn(props.days.columns)?.knows?.(lit())
             ? `${signed(amounts().at(-1)!) || '0'} ${todayWords(view.timeZone(), view.now())}`
             : 'Today not counted yet'}
         </span>
@@ -357,12 +358,7 @@ export function Tiles(props: {
   return (
     <div class="tm-tiles">
       <Tile isRead={!!props.code} part="code" sign={CodeXml} title="Net code, 7 days" tone="green">
-        <CodeTile
-          at={codeAt()}
-          coverage={props.panel.code.content!.days.coverage}
-          days={props.code!}
-          written={props.panel.at}
-        />
+        <CodeTile at={codeAt()} days={props.code!} written={props.panel.at} />
       </Tile>
       <Tile
         isRead={!!props.changes}

@@ -44,7 +44,7 @@ const ticks = (isLong: boolean) =>
 
 const shareText = (share: number) => (share ? `${share}%` : '<1%')
 
-function Dial(props: {
+export function Dial(props: {
   rows: Row[]
   order: PlaceKey[]
   lit: PlaceKey | undefined
@@ -108,7 +108,7 @@ function Dial(props: {
   )
 }
 
-function Projects(props: {
+export function Projects(props: {
   rows: Row[]
   chart: TokenChart
   lit: PlaceKey | undefined
@@ -218,7 +218,10 @@ export function TokensBox(props: {
     return both ? Math.round((mine / both) * 100) : undefined
   }
   const made = (days: { series: Series; columns: Column[] } | undefined, key: PlaceKey) =>
-    !days || isFolded(days.series, key) || (isDay() && !todayIn(days.columns))
+    !days ||
+    isFolded(days.series, key) ||
+    (isDay() && !todayIn(days.columns)) ||
+    days.columns.slice(isDay() ? -1 : -7).some(({ knows }) => knows && !knows(key))
       ? undefined
       : amountOf(together(days.series.steps.slice(isDay() ? -1 : -7)), key)
   const about = (key: PlaceKey) => {

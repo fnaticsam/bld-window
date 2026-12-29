@@ -1,0 +1,52 @@
+.tm-counter {
+  display: grid;
+  gap: inherit;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+
+  & .tm-ticks {
+    display: none;
+  }
+  & .tm-use {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 14px 40px;
+  }
+  & .tm-rows {
+    grid-template-columns: 10px minmax(112px, max-content) minmax(40px, 1fr) 44px 34px;
+    & .tm-track {
+      display: block;
+    }
+  }
+  & .tm-row {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    & > :only-child {
+      max-width: 360px;
+    }
+  }
+  & .tm-halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .telemetry & .tm-half > svg {
+    max-width: 128px;
+  }
+  & .tm-gauge.is-ok {
+    stroke: var(--cockpit-violet);
+  }
+}
+@container telemetry (width < 600px) {
+  .tm-counter {
+    & .tm-use,
+    & .tm-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .tm-row > :only-child {
+      max-width: none;
+    }
+    & .tm-switches {
+      justify-content: space-between;
+      & > .tm-choice {
+        flex: 0 1 auto;
+      }
+    }
+  }
+}

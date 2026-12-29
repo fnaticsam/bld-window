@@ -8,7 +8,9 @@ import type {
   ChangesChart,
   CodeChart,
   Coverage,
+  HourChart,
   Others,
+  OwnRow,
   PanelAction,
   PanelChange,
   Section,
@@ -31,9 +33,10 @@ import {
 import type { Calendar, Kinds } from './summary.ts'
 
 const HOUR = DAY / 24
+const HOURS = 24
 const NAMED = 7
 
-type Places = Pick<PlaceSetting, 'id' | 'title' | 'lanes' | 'repo'>[]
+type Places = (Pick<PlaceSetting, 'id' | 'title' | 'lanes' | 'repo'> & { own?: OwnRow })[]
 type Counted = { step: number; id: string; values: number[] }
 
 const oneOf = <T extends string>(value: unknown, known: readonly T[]) =>
@@ -51,23 +54,44 @@ function section<T>({ content, freshness }: { content?: T } & Pick<Section<T>, '
 
 const laneId = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
+export function withOwnRows(places: Places, own: OwnRow[]): Places {
+  const taken = new Set(own.map(({ id }) => id))
+  return [
+    ...places.map((place) => ({
+      ...place,
+      lanes: place.lanes.filter((lane) => !taken.has(laneId(lane))),
+    })),
+    ...own.map((row) => ({ id: row.id, title: row.title, lanes: [row.id], own: row })),
+  ]
+}
+
 export function placeFinder(places: Places) {
   const found = new Map(
     places.flatMap((place) => place.lanes.map((lane) => [laneId(lane), place] as const)),
   )
-  return (id: string) => found.get(id)
+  return (id: string) => found.get(id) ?? places.find(({ repo }) => repo === id)
 }
 type Finder = ReturnType<typeof placeFinder>
 
-export function sharesOf(counted: Counted[], steps: number, width: number, find: Finder) {
+export function sharesOf(
+  counted: Counted[],
+  steps: number,
+  width: number,
+  find: Finder,
+  ownElsewhere: string[] = [],
+) {
   const some = counted.filter(({ values }) => values.some(Boolean))
   const sizes = new Map<string, number>()
+  const own = new Set(ownElsewhere)
   for (const { id, values } of some) {
-    const place = find(id)?.id
-    if (place) sizes.set(place, (sizes.get(place) ?? 0) + sum(values))
+    const place = find(id)
+    if (place) sizes.set(place.id, (sizes.get(place.id) ?? 0) + sum(values))
+    if (place?.own) own.add(place.id)
   }
   const ranked = [...sizes].toSorted(([a, x], [b, y]) => y - x || a.localeCompare(b))
-  const named = ranked.slice(0, NAMED).map(([place]) => place)
+  const inOrder = ranked.map(([place]) => place)
+  const kept = [...own, ...inOrder.filter((place) => !own.has(place))].slice(0, NAMED)
+  const named = inOrder.filter((place) => kept.includes(place))
   const rest: Counted[] = []
   const empty = () => Array.from({ length: width }, () => Array<number>(steps).fill(0))
   const totals = new Map<string | null, number[][]>(named.map((place) => [place, empty()]))
@@ -149,15 +173,15 @@ function together(a: Window, b: Window): Window {
 }
 
 type Provider = 'claude' | 'codex'
-function withCockpits(window: Window, provider: Provider, use: CockpitUse, places: Places): Window {
+function withCockpits(window: Window, provider: Provider, use: CockpitUse, find: Finder): Window {
   const { startsAt, step, steps } = window
   const own = use.used.flatMap(({ root, name, sums }) => {
-    const lane = places.find(({ repo }) => repo !== undefined && repo === root)?.lanes[0]
+    const id = root !== null && find(root) ? root : laneId(name)
     return sums
       .filter((counted) => counted.provider === provider)
       .map(({ hour, all, reread }) => ({
         step: Math.floor((hour - startsAt) / step),
-        id: laneId(lane ?? name),
+        id,
         values: [all, 0],
         reread,
       }))
@@ -233,8 +257,8 @@ export function tokensSection(reading: Reading, places: Places, use: CockpitUse,
     const windows = providerWindows(value, now)
     return (
       windows && {
-        hours: withCockpits(windows.hours, provider, use, places),
-        days: withCockpits(windows.days, provider, use, places),
+        hours: withCockpits(windows.hours, provider, use, find),
+        days: withCockpits(windows.days, provider, use, find),
       }
     )
   }
@@ -263,7 +287,7 @@ type Day = {
   projects: { id: string; values: number[] }[]
 }
 
-function daysOf(value: unknown, name: 'projects' | 'output', width: number): Day[] {
+function daysOf(value: unknown, name: 'projects' | 'output' | 'waiting', width: number): Day[] {
   const days = rows(value).map((day): Day => {
     const coverage = oneOf(day.coverage, ['complete', 'current', 'partial', 'missing'])
     return {
@@ -316,9 +340,14 @@ function codeChart(
   steps: number,
   startOf: (date: string) => string,
   find: Finder,
+  waitingDays: Day[] | undefined,
 ): CodeChart {
   const { dates, coverage, missing, counted } = inSteps(days, steps, startOf)
-  const { shares, others, rest } = sharesOf(counted, dates.length, 2, find)
+  const unmerged = (waitingDays ? inSteps(waitingDays, steps, startOf).counted : []).filter(
+    ({ values: [added, removed] }) => added !== removed,
+  )
+  const ownWaiting = unmerged.flatMap(({ id }) => find(id)?.own?.id ?? [])
+  const { shares, others, rest } = sharesOf(counted, dates.length, 2, find, ownWaiting)
   const nets = new Map<string, number>()
   for (const { step, id, values } of rest) {
     const [added, removed] = values
@@ -326,9 +355,25 @@ function codeChart(
     if (step === dates.length - 1)
       nets.set(id, (nets.get(id) ?? 0) + (isUnnamed ? added + removed : added - removed))
   }
+  const waiting = new Map<string | null, number[]>()
+  const named = new Set(shares.flatMap(({ place }) => place ?? []))
+  const waitingPlaces = unmerged.flatMap(({ id }) => find(id)?.id ?? [])
+  for (const place of [...ownWaiting, ...waitingPlaces]) if (named.size < NAMED) named.add(place)
+  for (const {
+    id,
+    step,
+    values: [added, removed],
+  } of unmerged) {
+    const known = find(id)?.id
+    const place = known && named.has(known) ? known : null
+    const amounts = waiting.get(place) ?? Array<number>(dates.length).fill(0)
+    amounts[step] += added - removed
+    waiting.set(place, amounts)
+  }
   return {
     dates,
     coverage,
+    ...(waiting.size && { waiting: [...waiting].map(([place, amounts]) => ({ place, amounts })) }),
     missing: missing.map((ids) => [...new Set(ids.map((id) => find(id)?.title ?? nameOf(id)))]),
     shares: shares.map(({ place, values: [added, removed] }) => ({ place, added, removed })),
     others,
@@ -336,14 +381,54 @@ function codeChart(
   }
 }
 
+function hourRow(value: unknown): Counted {
+  const [hour, project, added, removed] = array(value)
+  const step = must(amount(hour))
+  must(Number.isInteger(step) && step < HOURS)
+  return { step, id: matching(project, ID), values: [must(amount(added)), must(amount(removed))] }
+}
+
+function hourChart(value: unknown, find: Finder, now: number): HourChart | null {
+  if (value === undefined) return null
+  const hour = fields(value)
+  must(hour.stepSeconds === HOUR / 1000 && hour.steps === HOURS)
+  const startsAt = must(time(hour.startsAt, now))
+  must(startsAt % HOUR === 0)
+  const countedAt = must(time(hour.countedAt, now))
+  const countedRows = (rowsOf: unknown) =>
+    array(rowsOf)
+      .map(hourRow)
+      .filter(({ step }) => startsAt + step * HOUR < countedAt)
+  const { shares, others } = sharesOf(countedRows(hour.rows), HOURS, 2, find)
+  const documents =
+    hour.documents === undefined || countedAt <= startsAt ? null : countedRows(hour.documents)
+  return {
+    startsAt,
+    step: HOUR,
+    countedAt,
+    isWhole: oneOf(hour.coverage, ['complete', 'partial']) === 'complete',
+    shares: shares.map(({ place, values: [added, removed] }) => ({ place, added, removed })),
+    others,
+    documents: documents && {
+      added: sum(documents.map(({ values }) => values[0])),
+      removed: sum(documents.map(({ values }) => values[1])),
+    },
+  }
+}
+
 export function codeSection(reading: Reading, find: Finder, now: number) {
   return section(
     part(reading, 'code', 'code', now, (data) => {
-      const days = daysOf(fields(data).buckets, 'output', 2)
+      const buckets = fields(data).buckets
+      const days = daysOf(buckets, 'output', 2)
+      const waiting = rows(buckets).some((day) => day.waiting !== undefined)
+        ? daysOf(buckets, 'waiting', 2)
+        : undefined
       return {
-        days: codeChart(days, 14, (date) => date, find),
-        weeks: codeChart(days, 12, monday, find),
-        months: codeChart(days, 6, (date) => `${date.slice(0, 7)}-01`, find),
+        hours: hourChart(fields(data).hour, find, now),
+        days: codeChart(days, 14, (date) => date, find, waiting),
+        weeks: codeChart(days, 12, monday, find, waiting),
+        months: codeChart(days, 6, (date) => `${date.slice(0, 7)}-01`, find, waiting),
       }
     }),
   )
@@ -481,6 +566,7 @@ export function panelOf(
   return {
     at: time(fields(reading.value).generatedAt, now),
     today: { date: calendar.date(now), timeZone: calendar.timeZone },
+    own: places.flatMap(({ own }) => own ?? []),
     tokens: tokensSection(reading, places, use, now),
     code: codeSection(reading, find, now),
     changes: changesSection(reading, find, calendar, now),

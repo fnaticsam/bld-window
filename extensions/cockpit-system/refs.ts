@@ -31,10 +31,10 @@ export type Storage = {
   at: number | null
 }
 
-/** `null` → what the meter and storage line at the bottom of the sidebar show. */
+/** `null` → what the meter and storage line at the bottom of the sidebar show. `hasNoSource` means local telemetry has neither. */
 export const UsageAction = actionRef<
   null,
-  { providers: ProviderUsage[]; storage: Storage[]; freshness: Freshness }
+  { providers: ProviderUsage[]; storage: Storage[]; freshness: Freshness; hasNoSource?: true }
 >('cockpit-system', 'usage')
 
 /**
@@ -140,10 +140,13 @@ export const FleetAction = actionRef<
 /** One section of the panel. `content` is null when there is none to show; `freshness` then says why. */
 export type Section<T> = { content: T | null; freshness: Freshness }
 
+/** A lane that has a row of its own on this page, by the settings, instead of counting in its place. */
+export type OwnRow = { id: string; title: string; color: string }
+
 /**
- * A project's amounts in a chart, one per step. `place` is the id of a cockpit place, which gives its title and color;
- * null is Other. The shares of a chart are at most seven places, biggest over the whole chart first, then Other when it
- * has any. They are the whole chart: every total is their sum.
+ * A project's amounts in a chart, one per step. `place` is the id of a cockpit place or of an `OwnRow`, which gives its
+ * title and color; null is Other. The shares of a chart are at most seven places, biggest over the whole chart first,
+ * then Other when it has any. An `OwnRow` goes before bigger places when there are more than seven. They are the whole chart: every total is their sum.
  */
 export type Share = { place: string | null; amounts: number[] }
 
@@ -193,6 +196,23 @@ export type CodeChart = {
   shares: { place: string | null; added: number[]; removed: number[] }[]
   others: Others
   rival: number
+  waiting?: Share[]
+}
+
+/**
+ * Lines of code and tests added and removed in all work, merged or not, per hour: step n runs from `startsAt` + n * `step`
+ * (ms). `isWhole` is false when lines may be missing or counted twice; an hour or project without lines is then unknown,
+ * not zero, as is any hour from `countedAt` on, whatever the summary has for it. `documents` are the lines of written documents in the counted hours, never
+ * part of the shares; null when nobody counted them or no hour is counted.
+ */
+export type HourChart = {
+  startsAt: number
+  step: number
+  countedAt: number
+  isWhole: boolean
+  shares: CodeChart['shares']
+  others: Others
+  documents: { added: number; removed: number } | null
 }
 
 /**
@@ -240,6 +260,17 @@ export type AccountQuota = {
   resets: { at: number; used: number }[]
 }
 
+/** Local-only metadata: supported parts, first-read completion (0–100 or unknown), incomplete token counts,
+ * tools whose chats were unreadable, a UTC fallback flag and one summary-wide warning. */
+export type Counter = {
+  parts: ('usage' | 'code' | 'changes' | 'machines')[]
+  reading: { done: number | null } | null
+  skipped: ('claude' | 'codex')[]
+  unreadable: ('claude' | 'codex')[]
+  isZoneUnknown: boolean
+  problem: string | null
+}
+
 /** The date it is in the time zone whose days the fleet app counts. */
 export type Today = { date: string; timeZone: string }
 
@@ -247,15 +278,18 @@ export type Today = { date: string; timeZone: string }
  * `null` → the instrument panel, from the summary file alone. `at` is when that file was written. Dates in `code` and
  * `changes` are the days the fleet app counts, in `today.timeZone`: `days` are the last 14, `weeks` the last 12 by their
  * Monday, `months` the last 6 by their first day. `today` is the date there now; a chart whose last date is earlier has
- * no today yet. In `tokens`, `all` is null when either provider is, never one passed off as both.
+ * no today yet; `hours` is null when the fleet app does not count by hour. `counter` marks local telemetry, where `at`
+ * is the newest section reading and `tokens.all` can be one tool when the other is absent.
  */
 export const PanelAction = actionRef<
   null,
   {
     at: number | null
     today: Today
+    own: OwnRow[]
+    counter?: Counter
     tokens: Section<Record<'all' | 'claude' | 'codex', Tokens | null>>
-    code: Section<Record<'days' | 'weeks' | 'months', CodeChart>>
+    code: Section<Record<'days' | 'weeks' | 'months', CodeChart> & { hours: HourChart | null }>
     changes: Section<ChangesChart>
     quota: Section<AccountQuota[]>
     machines: Part<Machine>

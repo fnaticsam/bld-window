@@ -3,11 +3,12 @@ import { createMemo, For, Show } from 'solid-js'
 import { Toggle } from '@/components/ui/toggle.solid.tsx'
 import { cn } from '@/sdk/solid'
 import { BarChart } from './chart.solid.tsx'
-import { codeColumns, spanWords } from './columns.web.ts'
+import { codeColumns, hourColumns, partlyCounted, spanWords } from './columns.web.ts'
 import type { changeColumns } from './columns.web.ts'
 import {
   ago,
   amountOf,
+  both,
   isFolded,
   isLate,
   litIn,
@@ -19,9 +20,9 @@ import {
   together,
   whole,
 } from './figures.web.ts'
-import type { PlaceKey } from './figures.web.ts'
+import type { Parts, PlaceKey } from './figures.web.ts'
 import { Box, Choice, playOnce, Swatch } from './parts.solid.tsx'
-import type { PanelAction } from './refs.ts'
+import type { HourChart, PanelAction } from './refs.ts'
 import { useTelemetry } from './view.web.ts'
 
 type Panel = NonNullable<(typeof PanelAction)['result']>
@@ -31,7 +32,7 @@ const leading = 4
 
 function Face(props: { place: string }) {
   const view = useTelemetry()
-  const icon = () => view.icons()[props.place] as string | undefined
+  const icon = () => view.icons().get(props.place)
   const { look } = view
   return (
     <span aria-hidden="true" class="tm-face" style={{ color: look(props.place).color }}>
@@ -57,29 +58,63 @@ function Leaders(props: {
   days: Days
   rival: number
   merged: ReturnType<typeof changeColumns> | undefined
+  hours?: HourChart['shares']
 }) {
   const view = useTelemetry()
   let root!: HTMLDivElement
   playOnce(() => root)
-  const lines = () => props.days.series.steps.at(-1)!
+  const hourly = createMemo(
+    () =>
+      props.hours &&
+      new Map(
+        props.hours.map(({ place, added, removed }) => [
+          place,
+          [sum(added), sum(removed)] as const,
+        ]),
+      ),
+  )
+  const lines = createMemo((): Parts => {
+    const hours = hourly()
+    return hours
+      ? new Map([...hours].map(([key, [added, removed]]) => [key, added + removed]))
+      : props.days.series.steps.at(-1)!
+  })
+  const waiting = () => props.days.waiting?.steps.at(-1)
+  const figure = (key: PlaceKey) => {
+    const moved = hourly()?.get(key)
+    if (moved) return both(...moved)
+    return props.days.columns.at(-1)?.knows?.(key) ? signed(lines().get(key) ?? 0) : '—'
+  }
+  const other = () => {
+    const landed = lines().get(null)
+    const unmerged = waiting()?.get(null)
+    return [landed ? figure(null) : '', unmerged ? `${signed(unmerged)} not merged yet` : '']
+      .filter(Boolean)
+      .join(' · ')
+  }
   const merged = () => todayIn(props.merged?.columns ?? [])?.parts ?? new Map<PlaceKey, number>()
   const list = createMemo(() => {
     const moved = lines()
-    return props.days.series.keys
+    const leadingProjects = props.days.series.keys
       .filter((key) => key !== null)
       .filter((key) => moved.get(key) || merged().get(key))
       .toSorted((a, b) => Math.abs(moved.get(b) ?? 0) - Math.abs(moved.get(a) ?? 0))
       .slice(0, leading)
+    return [
+      ...leadingProjects,
+      ...[...(waiting()?.keys() ?? [])]
+        .filter((key) => key !== null)
+        .filter((key) => !moved.get(key) && !leadingProjects.includes(key)),
+    ]
   })
   const most = () => Math.max(1, ...list().map((key) => Math.abs(lines().get(key) ?? 0)))
-  const isMost = (key: PlaceKey) => Math.abs(lines().get(key) ?? 0) >= Math.max(1, props.rival)
+  const isMost = (key: PlaceKey) =>
+    !props.hours && Math.abs(lines().get(key) ?? 0) >= Math.max(1, props.rival)
   return (
-    <div class="tm-leaders" ref={root}>
+    <div class={cn('tm-leaders', props.hours && 'is-hours')} ref={root}>
       <h3>
-        Projects today
-        <Show when={lines().get(null)}>
-          {(rest) => <span class="is-quiet">other {signed(rest())}</span>}
-        </Show>
+        {props.hours ? 'Projects, last 24 hours' : 'Projects today'}
+        <Show when={other()}>{(rest) => <span class="is-quiet">other {rest()}</span>}</Show>
       </h3>
       <ul>
         <For
@@ -116,7 +151,12 @@ function Leaders(props: {
                     }}
                   />
                 </span>
-                <span class="tm-figure">{signed(lines().get(key) ?? 0) || '0'}</span>
+                <span class="tm-figure">
+                  {figure(key)}
+                  <Show when={waiting()?.get(key)}>
+                    {(value) => <small class="is-quiet">{signed(value())} not merged yet</small>}
+                  </Show>
+                </span>
               </Toggle>
             </li>
           )}
@@ -133,26 +173,41 @@ export function CodeBox(props: {
 }) {
   const view = useTelemetry()
   const charts = () => props.panel.code.content
-  const chart = () => charts()?.[view.range()]
-  const read = createMemo(() => {
-    const shown = chart()
-    return shown && codeColumns(shown, view.range(), props.panel.today, view.now())
+  const range = () => {
+    const chosen = view.range() ?? (view.period() === 'hours' ? 'hours' : 'days')
+    return chosen === 'hours' && !charts()?.hours ? 'days' : chosen
+  }
+  const dated = () => {
+    const shown = range()
+    return shown === 'hours' ? 'days' : shown
+  }
+  const hours = () => (range() === 'hours' ? (charts()?.hours ?? undefined) : undefined)
+  const chart = () => hours() ?? charts()?.[dated()]
+  const read = createMemo((): Days | undefined => {
+    const [hourly, shown] = [hours(), charts()?.[dated()]]
+    if (hourly) return { ...hourColumns(hourly, view.now()), waiting: undefined }
+    return shown && codeColumns(shown, dated(), props.panel.today, view.now())
   })
   const lit = () => litIn(read()!.series, view.lit())
-  const span = () => (view.range() === 'days' && view.period() === 'days' ? 7 : 1)
+  const span = () => (hours() ? 24 : dated() === 'days' && view.period() === 'days' ? 7 : 1)
   const counted = () =>
     read()!
       .columns.slice(-span())
-      .filter(({ isUnknown }) => !isUnknown).length
+      .filter(({ knows }) => knows?.(lit())).length
   const net = () => amountOf(together(read()!.series.steps.slice(-span())), lit())
+  const waiting = () => amountOf(together(read()!.waiting?.steps.slice(-span()) ?? []), view.lit())
   const side = (key: 'added' | 'removed') =>
     sum(
       chart()!
         .shares.filter(({ place }) => lit() === undefined || place === lit())
         .flatMap((share) => share[key].slice(-span())),
     )
+  const isWhole = () => !read()!.columns.some(({ isPartial }) => isPartial)
+  const isKnown = (all = side('added') + side('removed')) => (hours()?.isWhole && isWhole()) || all
+  const documents = () => [hours()?.documents].find((it) => it && isKnown(it.added + it.removed))
+  const who = () => (lit() === undefined ? '' : ` from ${view.look(lit()!).name}`)
   const chips = () => {
-    const shown = read()!.series.keys
+    const shown = [...new Set([...read()!.series.keys, ...(read()!.waiting?.keys ?? [])])]
     const key = view.lit()
     const all = key === undefined || shown.includes(key) ? shown : [...shown, key]
     const order = view.places().map(({ id }) => id)
@@ -160,16 +215,23 @@ export function CodeBox(props: {
       a === null ? 1 : b === null ? -1 : order.indexOf(a) - order.indexOf(b),
     )
   }
+  const leaders = () => {
+    const days = props.days
+    const latest = days?.columns.at(-1)
+    return latest?.isNow && (!latest.isUnknown || [...(latest.waiting?.keys() ?? [])].some(Boolean))
+      ? days
+      : undefined
+  }
   const age = () => {
     const { freshness } = props.panel.code
-    return freshness.state === 'fresh' && isLate(freshness.at, props.panel.at)
-      ? ago(freshness.at, view.now())
-      : ''
+    if (freshness.state !== 'fresh') return ''
+    const at = hours()?.countedAt ?? freshness.at
+    return isLate(at, props.panel.at) ? ago(at, view.now()) : ''
   }
   const when = () =>
     span() === 7
       ? `in ${counted() || 7} days`
-      : spanWords(view.range(), chart()!.dates.at(-1)!, props.panel.today, view.now())
+      : spanWords(dated(), charts()![dated()].dates.at(-1)!, props.panel.today, view.now())
   return (
     <Box
       end={
@@ -179,32 +241,66 @@ export function CodeBox(props: {
             choose={view.setRange}
             name="Code lines per"
             options={[
+              ...(charts()?.hours ? [{ id: 'hours' as const, label: '24 hours' }] : []),
               { id: 'days', label: 'Day' },
               { id: 'weeks', label: 'Week' },
               { id: 'months', label: 'Month' },
             ]}
-            value={view.range()}
+            value={range()}
           />
         </>
       }
       freshness={props.panel.code.freshness}
       part="code"
       sign={CodeXml}
-      title="Net code lines"
+      title={hours() ? 'Lines of code' : 'Net code lines'}
       tone="green"
     >
       <Show when={read()}>
         {(shown) => (
           <>
             <div class="tm-line-up">
-              <Show fallback={<p class="tm-headline">Not counted {when()}</p>} when={counted()}>
+              <Show when={hours()}>
+                {(hourly) => (
+                  <>
+                    <p class="tm-headline">
+                      <Show fallback={`Lines${who()} not known in 24 hours`} when={isKnown()}>
+                        {hourly().isWhole ? '' : 'About '}
+                        <strong>{signed(side('added')) || '0'}</strong> added{' '}
+                        <strong>{signed(-side('removed')) || '0'}</strong> removed{who()} in 24
+                        hours
+                      </Show>
+                    </p>
+                    <p class="is-quiet">
+                      Code and tests, merged or not{hourly().isWhole ? '' : `. ${partlyCounted}`}
+                    </p>
+                  </>
+                )}
+              </Show>
+              <Show
+                fallback={
+                  hours() ? null : (
+                    <p class="tm-headline">
+                      Lines{who()} not counted {when()}
+                    </p>
+                  )
+                }
+                when={!hours() && counted()}
+              >
                 <p class="tm-headline">
                   <strong>{signed(net()) || '0'}</strong> lines
-                  {lit() === undefined ? '' : ` from ${view.look(lit()!).name}`} {when()}
+                  {who()} {when()}
                 </p>
                 <p class="is-quiet">
                   {whole(side('added'))} added, {whole(side('removed'))} removed
                 </p>
+              </Show>
+              <Show when={waiting()}>
+                {(value) => (
+                  <p class="tm-unmerged is-quiet">
+                    {signed(value())} {value() > 0 ? 'more ' : 'net lines '}written, not merged yet
+                  </p>
+                )}
               </Show>
               <Show when={isFolded(shown().series, view.lit())}>
                 <p class="is-quiet">{view.look(view.lit()!).name} is part of Other here</p>
@@ -214,12 +310,16 @@ export function CodeBox(props: {
               chart={shown()}
               class="is-tall"
               full={(value) => signed(value) || '0'}
-              heads={['Net', 'Added', 'Removed']}
+              heads={hours() ? ['All'] : ['Net', 'Added', 'Removed']}
               id="code"
-              nothing="No code in this time"
+              nothing={isWhole() ? 'No code in this time' : 'No lines known in this time'}
               short={short}
-              span={span()}
-              title={`Lines of code added minus removed, per ${{ days: 'day', weeks: 'week', months: 'month' }[view.range()]}`}
+              span={hours() ? undefined : span()}
+              title={
+                hours()
+                  ? 'Lines of code and tests added and removed per hour, last 24 hours'
+                  : `Lines of code added minus removed, per ${{ days: 'day', weeks: 'week', months: 'month' }[dated()]}`
+              }
               unit="lines"
             />
             <fieldset aria-label="Show one project" class="tm-chips">
@@ -239,14 +339,24 @@ export function CodeBox(props: {
                   </Toggle>
                 )}
               </For>
-              <Show when={shown().columns.some(({ isPartial }) => isPartial)}>
+              <Show when={!isWhole()}>
                 <span class="tm-key">
                   <i class="tm-dash" />
-                  Not every project counted
+                  {hours() ? 'Not known' : 'Not every project counted'}
                 </span>
               </Show>
             </fieldset>
-            <Show when={todayIn(props.days?.columns ?? []) && props.days}>
+            <Show when={view.lit() === undefined && documents()}>
+              {(lines) => (
+                <p class="tm-documents is-quiet">
+                  Documents: {both(lines().added, lines().removed)}
+                </p>
+              )}
+            </Show>
+            <Show when={hours()?.shares.some(({ place }) => place !== null)}>
+              <Leaders days={shown()} hours={hours()?.shares} merged={undefined} rival={0} />
+            </Show>
+            <Show when={!hours() && leaders()}>
               {(days) => (
                 <Leaders days={days()} merged={props.merged} rival={charts()!.days.rival} />
               )}

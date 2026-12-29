@@ -9,7 +9,8 @@ Pi Durable agents come with bld. On the command line they are called `ultimate`.
 **Early version.** Nobody outside the project has audited its security. Read what setup shows you before you say yes.
 
 - **Tested:** setup, restart and removal on fresh virtual Linux machines with a simulated phone, and one try by the owner on a virtual Mac with a real iPhone.
-- **Known problems:** alerts failed on that iPhone, and the repair has not been tried on one yet. After a restart, bld did not open on the phone in the first moments. The cause is unknown.
+- **Alerts on an iPhone:** they failed in that try. After a repair, a test alert arrived once on the owner's iPhone, from their own copy with the same alert code. This public version has not been tried for it.
+- **Known problem:** after a restart, bld did not open on the phone in the first moments. The cause is unknown.
 
 [What was tested](https://github.com/fnaticsam/bld/blob/main/docs/limits.md#how-far-it-is-tested)
 

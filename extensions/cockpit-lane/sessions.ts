@@ -21,7 +21,13 @@ export type Target = {
   pid?: number
 }
 export type Missing = { state: 'unavailable'; reason: string; noSession?: true; noAnswer?: true }
-export type Read = { state: 'read'; identity: string; busy: boolean | undefined; slice: Slice }
+export type Read = {
+  state: 'read'
+  identity: string
+  busy: boolean | undefined
+  isIdle?: boolean
+  slice: Slice
+}
 export type Places = {
   home: string
   processes: Processes

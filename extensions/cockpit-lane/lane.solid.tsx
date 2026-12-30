@@ -28,6 +28,7 @@ import {
   useAction,
   useNow,
   useProvided,
+  usePageVisible,
 } from '@/sdk/solid'
 import { LanesAction, PlacesAction } from '../cockpit/refs.ts'
 import type { Lane } from '../cockpit/refs.ts'
@@ -165,10 +166,14 @@ function Chat(
 ) {
   const nav = useProvided(CockpitNavigation, () => null)
   const quiet = { conversation: ROOT, onError: keepLast }
+  const isVisible = usePageVisible()
   const chat = useAction(
     SessionAction,
     () => ({ place: props.place, lane: props.read, worker: props.worker }),
-    { ...quiet, every: 2000 },
+    {
+      ...quiet,
+      every: (read) => (!isVisible() ? 6000 : read?.state === 'open' && read.busy ? 1000 : 2000),
+    },
   )
   const oldSince = useOldSince(chat.kept)
   const feed = useAction(LanesAction, () => ({ place: props.place }), {

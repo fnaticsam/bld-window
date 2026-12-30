@@ -136,6 +136,7 @@ export async function readRemote(
       state: 'read',
       identity: answer.identity,
       busy: answer.busy === true,
+      isIdle: answer.idle === true,
       slice: nothingSaid,
     }
   if (
@@ -153,6 +154,7 @@ export async function readRemote(
     state: 'read',
     identity: answer.identity,
     busy: typeof answer.busy === 'boolean' ? answer.busy : undefined,
+    isIdle: answer.idle === true,
     slice:
       kept && kept.identity === answer.identity && ask.after === answer.start
         ? joined(kept.slice, slice)
@@ -171,7 +173,7 @@ type Answer = { at: number; read: Read }
 export function remoteSessions(ownRun?: Run, now = () => Date.now()) {
   const answers = new Map<string, Answer>()
   const running = new Map<string, Promise<RemoteRead>>()
-  const askAgainAfterMs = 5000
+  const askAgainAfterMs = ({ isIdle }: Read) => (isIdle ? 5000 : 2000)
   const openChats = 8
 
   async function latest(
@@ -184,7 +186,7 @@ export function remoteSessions(ownRun?: Run, now = () => Date.now()) {
     const last = answers.get(key)
     const enough =
       last && (last.read.slice.start === 0 || last.read.slice.bytes.length >= range.length)
-    if (enough && !live && now() - last.at < askAgainAfterMs) return last.read
+    if (enough && !live && now() - last.at < askAgainAfterMs(last.read)) return last.read
     const got = await readRemote(target, range, last?.read, run)
     if (got.state === 'failed')
       return last ? { ...last.read, staleSince: last.at, reason: got.reason } : got

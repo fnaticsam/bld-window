@@ -100,18 +100,18 @@ def live():
     if len(found) != 1:
         answer(state='several' if found else 'none')
     [(identity, record)] = found.items()
-    return record['sessionId'], identity, record.get('status') == 'busy'
+    return record['sessionId'], identity, str(record.get('status'))
 
 
 def claude():
     ended = ask.get('ended')
-    sid, identity, busy = (ended.split(':', 1)[0], ended, False) if ended else live()
+    sid, identity, status = (ended.split(':', 1)[0], ended, 'ended') if ended else live()
     if not UUID.match(sid):
         answer(state='missing')
     roots = claude_folders('projects')
     paths = [p for r in roots for p in glob.glob(os.path.join(glob.escape(r), '*', sid + '.jsonl'))]
     if not paths and not ended and not ask.get('worker'):
-        answer(state='empty', identity=identity, busy=busy)
+        answer(state='empty', identity=identity, busy=status == 'busy', idle=status == 'idle')
     path = newest(roots, paths)
     if ask.get('worker'):
         folder = path[:-len('.jsonl')]
@@ -119,7 +119,7 @@ def claude():
                   for p in glob.glob(os.path.join(glob.escape(folder), pattern, 'agent-*.jsonl'))]
         path = newest(roots, [p for p in inside if digest(
             'w-', ask['host'], 'claude-agent', sid + '/' + os.path.basename(p)[6:-6]) == ask['worker']])
-    return path, identity, busy
+    return path, identity, status
 
 
 def codex():
@@ -172,7 +172,7 @@ def picture(path, most):
 
 if ask.get('file'):
     picture(ask['file']['path'], ask['file']['most'])
-path, identity, busy = codex() if ask['lead'] == 'codex' else claude()
+path, identity, status = codex() if ask['lead'] == 'codex' else claude()
 with open(path, 'rb') as f:
     size = os.fstat(f.fileno()).st_size
     end = min(ask['before'] if ask.get('before') is not None else size, size)
@@ -182,5 +182,5 @@ with open(path, 'rb') as f:
         start = after
     f.seek(start)
     data = f.read(end - start)
-answer(state='read', identity=identity, busy=busy, size=size, start=start,
+answer(state='read', identity=identity, busy=status and status == 'busy', idle=status == 'idle', size=size, start=start,
        data=base64.b64encode(zlib.compress(data)).decode())

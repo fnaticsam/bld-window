@@ -47,15 +47,26 @@ export const isQuiet = (lane: Lane, state: LaneState) =>
 export const waitsForOwner = (state: LaneState, count: number) =>
   state === 'asks' || state === 'needs a reply' || count > 0
 
+export const lastWaited = (lane: Lane, state: LaneState, hadAsked: boolean, read?: Asked) =>
+  state !== 'ended' &&
+  ((state === 'last known' && (hadAsked || lane.state === 'waiting')) ||
+    !!read?.unread.some((of) => !of.detail && of.laneId === lane.id && of.place === lane.place))
+
 export type Wait = { lead?: string; ask?: Ask; text?: string; at?: number }
 
 type Asked = (typeof AsksAction)['result']
 export function waitOf(lane: Lane, now: number, open: Ask[] = [], read?: Asked): Wait {
-  const isOld = !read || (read.freshness.state === 'stale' && now - read.freshness.at > MINUTE)
-  const isIts = (of: Partial<Ask>) => !isOld && of.laneId === lane.id && of.place === lane.place
+  const isLate = (at = now) => now - at > MINUTE
+  const isOld = !read || (read.freshness.state === 'stale' && isLate(read.freshness.at))
+  const isIts = (of: Partial<Ask>) => of.laneId === lane.id && of.place === lane.place
   const missing = read?.unread.find(isIts)
-  const asks = open.filter((ask) => isIts(ask) && !missing?.readAt)
-  const said = read?.said.find(isIts)
+  const its = open.filter(isIts)
+  const isKept = ({ delivery, offSince }: Ask) => delivery === 'terminal' && isLate(offSince)
+  const asks = isOld || missing?.readAt ? [] : its.filter((ask) => !isKept(ask))
+  const said = isOld ? undefined : read.said.find(isIts)
+  const asksPermission = (some: Ask[]) => some.some(({ permission }) => permission)
+  if (asksPermission(its) && !asksPermission(asks))
+    return { lead: `Asks permission${asks.length ? ' and more' : ''}` }
   if (!asks.length)
     return said
       ? { lead: 'Needs a reply', text: plainWords(said.text), at: said.at }

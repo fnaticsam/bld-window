@@ -15,9 +15,13 @@ const harness = vi.hoisted(() => ({
   server: undefined as ReturnType<typeof fakeSubscriptions> | undefined,
   answers: {} as Record<string, unknown>,
 }))
+let isPhone = false
+const resized = new Set<() => void>()
 vi.stubGlobal('matchMedia', () => ({
-  matches: true,
-  addEventListener() {},
+  get matches() {
+    return !isPhone
+  },
+  addEventListener: (_: string, listener: () => void) => resized.add(listener),
   removeEventListener() {},
 }))
 vi.mock('../../../../web/src/sdk/client.ts', async () => {
@@ -554,7 +558,7 @@ it('lists the lanes of every project by computer and keeps the open project’s 
 })
 
 async function longList(on: Record<string, Freshness>, more: Record<string, unknown> = {}) {
-  location.hash = '#/tools/agent'
+  location.hash = isPhone ? '#/tools/lanes' : '#/tools/agent'
   const hosts = Object.entries(on).map(([host, freshness]) => ({ host, freshness }))
   const free = { state: 'idle', closable: true, unseen: 1 } as const
   const own = lane('l-1', { ...free, name: 'photo-sort', host: hosts[0].host })
@@ -620,4 +624,37 @@ it('takes the state of a lane and the note of its computer from the long list’
   expect(other.querySelector('[aria-label=laptop] h3')!.textContent).toBe(
     'laptophas not been read yet.',
   )
+})
+
+it('keeps the card of a lane that waits, and the word permission, while readings are old', async () => {
+  const resize = (to: boolean) => {
+    isPhone = to
+    for (const listener of resized) listener()
+  }
+  resize(true)
+  onTestFinished(() => resize(false))
+  const old: Freshness = { state: 'stale', at: 1, reason: 'No recent reading.' }
+  const permission = { id: '01P', tool: 'Bash', fields: [] } as never
+  const some = ['waited', 'unread', 'elsewhere', 'gone', 'may-i', 'kept'].map((name) =>
+    lane(name, { state: name === 'waited' ? 'waiting' : name === 'gone' ? 'offline' : 'idle' }),
+  )
+  const asks = [
+    ask('q-p', { laneId: 'may-i', permission }),
+    ask('q-k', { laneId: 'kept', delivery: 'terminal', offSince: 1 }),
+  ]
+  const waits = Object.entries({ unread: 'tools', gone: 'tools', elsewhere: 'garden' })
+  const unread = waits.map(([laneId, place]) => ({ laneId, place, reason: 'It waits.' }))
+  const listed = { hosts: [{ host: 'box', freshness: old }], lanes: some }
+  for (const freshness of [fresh(), old]) {
+    const read = { 'cockpit-inbox/asks': { asks, said: [], unread, freshness } }
+    const page = await longList({ box: old }, { 'cockpit/allLanes': listed, ...read })
+    const cards = [...page.querySelectorAll('aside b.text-warning')]
+    expect(cards.map((lead) => lead.closest('.grid')!.textContent).toSorted()).toEqual([
+      expect.stringMatching(/^kept.*Waiting for you Open$/),
+      expect.stringMatching(freshness === old ? /^may-i.*Asks permission Open$/ : /Answer$/),
+      expect.stringMatching(/^unread.*Waiting for you Open$/),
+      expect.stringMatching(/^waited.*Waiting for you Open$/),
+    ])
+    page.remove()
+  }
 })

@@ -371,6 +371,7 @@ export function Sidebar(props: {
   countOf: (lane: string) => number
   landed: LandedRead
   ended: (lane: Lane) => boolean
+  waited: (lane: Lane) => boolean
   waitOf: (lane: Lane) => Wait
   onReopened: (lane: string) => void
   all?: { titleOf: (place: string | null) => string | undefined }
@@ -406,7 +407,11 @@ export function Sidebar(props: {
   const mainRow = () => (mainLane()?.id === ultimate()?.id ? undefined : mainLane())
   const laneCount = () =>
     [ultimate(), mainRow(), ...others()].filter((lane) => lane !== undefined).length
-  const isNew = (lane: Lane) => props.countOf(lane.id) > 0 || !!lane.unseen
+  const viewport = useViewport()
+  const isPhone = () => viewport() === 'phone'
+  const waits = (lane: Lane) =>
+    isPhone() && (waitsForOwner(props.stateOf(lane), props.countOf(lane.id)) || props.waited(lane))
+  const isNew = (lane: Lane) => props.countOf(lane.id) > 0 || !!lane.unseen || waits(lane)
   const stays = createMemo((last?: string) => {
     const { lane: id } = selection()
     const open = others().find((lane) => lane.id === id)
@@ -447,18 +452,13 @@ export function Sidebar(props: {
   }
   const twin = (lane: Lane) =>
     (props.lanes ?? []).some((other) => other.id !== lane.id && other.name === lane.name)
-  const viewport = useViewport()
-  const isPhone = () => viewport() === 'phone'
-  const waitIn = (lane: Lane) =>
-    isPhone() && waitsForOwner(props.stateOf(lane), props.countOf(lane.id))
-      ? props.waitOf(lane)
-      : undefined
+  const waitIn = (lane: Lane) => (waits(lane) ? props.waitOf(lane) : undefined)
   const cardsFirst = (lanes: Lane[]) =>
     [true, false].flatMap((isCard) => lanes.filter((lane) => !!waitIn(lane) === isCard))
   const first = createMemo(() => {
     if (!isPhone() || props.all) return []
     const all = [ultimate(), mainRow(), ...groups().awake].filter((lane) => lane !== undefined)
-    const waiting = all.filter((lane) => waitsForOwner(props.stateOf(lane), props.countOf(lane.id)))
+    const waiting = all.filter(waits)
     const working = all.filter(
       (lane) => !waiting.includes(lane) && props.stateOf(lane) === 'working',
     )

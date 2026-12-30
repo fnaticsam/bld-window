@@ -56,7 +56,7 @@ import { readDocsAhead } from '../cockpit-design/ui.solid.tsx'
 import { SessionAction, WorkAction } from '../cockpit-lane/refs.ts'
 import { LaneCloser, openWork, ultimateLaneState } from '../cockpit-lane/ui.solid.tsx'
 import { FleetAction, IconsAction, LandedAction, PanelAction } from '../cockpit-system/refs.ts'
-import { isQuiet, notClosed, waitOf, waitsForOwner, workingNow } from './lanes.web.ts'
+import { isQuiet, lastWaited, notClosed, waitOf, waitsForOwner, workingNow } from './lanes.web.ts'
 import { hasMenu, Menu, useKeyboardUp } from './menu.solid.tsx'
 import { itemOf } from './pages.web.ts'
 import { runningIn } from './work.solid.tsx'
@@ -430,6 +430,10 @@ function Window(props: {
     return [...(open() ?? []), ...(asks.data()?.said ?? [])].filter((ask) => ask.place !== here)
       .length
   })
+  const waited = (lane: Lane) => {
+    const hadAsked = lane.lead === 'ultimate' && !!openWork(workIn(lane.place))?.asks.length
+    return lastWaited(lane, stateOf(lane), hadAsked, asks.data())
+  }
   const asksOf = (lane: string) => open()?.filter((ask) => ask.laneId === lane).length ?? 0
   const countOf = (lane: string) =>
     asksOf(lane) + (asks.data()?.said.filter(({ laneId }) => laneId === lane).length ?? 0)
@@ -582,6 +586,7 @@ function Window(props: {
       page={page()}
       place={place().id}
       stateOf={stateOf}
+      waited={waited}
       waitOf={(lane) => waitOf(lane, now(), unanswered(), asksOld() ? undefined : asks.data())}
       work={work()}
     />

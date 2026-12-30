@@ -3,20 +3,20 @@
 The window reads some things through commands that are **not in this repository**. `bld` brings the main ones.
 `bld setup` writes their settings for Claude Code and the built-in Pi Durable agents. Codex comes later. You can write the remaining commands yourself. Without a command, its part of the page is missing or says that it is not set up. Everything else keeps working.
 
-| Command                                     | Setting, under `cockpit`                                | Needed for                                                 | In `bld` | Without it                               |
-| ------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- | -------- | ---------------------------------------- |
-| [Lane list](#lane-list)                     | `laneList`, else `~/.local/bin/fleet-lanes`             | Claude Code and Codex lanes                                | yes      | Only Pi Durable agents show                 |
-| [`bld`](#bld)                               | `bld`                                                   | The Messages page, and why something is off                | yes      | No Messages page                         |
+| Command                                     | Setting, under `cockpit`                                | Needed for                                                 | In `bld` | Without it                                       |
+| ------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------- | -------- | ------------------------------------------------ |
+| [Lane list](#lane-list)                     | `laneList`, else `~/.local/bin/fleet-lanes`             | Claude Code and Codex lanes                                | yes      | Only Pi Durable agents show                      |
+| [`bld`](#bld)                               | `bld`                                                   | The Messages page, and why something is off                | yes      | No Messages page                                 |
 | [Question command](#question-command)       | `laneQuestion`, else `~/.local/bin/lane-question`       | Questions agents put in the Inbox                          | yes      | The Inbox shows questions from Pi Durable agents |
-| [Message command](#message-command)         | `laneMessage`                                           | Writing to Claude Code and Codex, answering their terminal | yes      | Those chats are read only                |
-| [Chat reader](#chat-reader)                 | `laneChat`                                              | Reading chats on another computer                          | yes      | They are read over ssh                   |
-| [`lane-close`](#lane-close)                 | beside the message command                              | Closing and reopening a lane                               | no       | Close it in its terminal                 |
-| [`lane-start`](#lane-start)                 | beside the message command                              | Starting a lane or a project                               | no       | Nothing offers a new lane                |
-| [Accounts command](#accounts-command)       | `accounts`                                              | Switching accounts                                         | no       | That part does not show                  |
-| [`fleet-confirm`](#fleet-confirm)           | `fleetConfirm`, else `/usr/local/libexec/fleet-confirm` | Face ID or Touch ID approvals                              | no       | Approvals work without a scan            |
-| [Telemetry page](#telemetry-page)           | `telemetry`                                             | Tokens, quota, disks, costs                                | no       | Each part says it is not connected       |
-| [Prototype catalogue](#prototype-catalogue) | `catalogue`                                             | The list of prototypes                                     | no       | The page says it is not connected        |
-| [Sign-in gate](#sign-in-gate)               | `address`                                               | A public address                                           | no       | This computer and Tailscale only         |
+| [Message command](#message-command)         | `laneMessage`                                           | Writing to Claude Code and Codex, answering their terminal | yes      | Those chats are read only                        |
+| [Chat reader](#chat-reader)                 | `laneChat`                                              | Reading chats on another computer                          | yes      | They are read over ssh                           |
+| [`lane-close`](#lane-close)                 | beside the message command                              | Closing and reopening a lane                               | no       | Close it in its terminal                         |
+| [`lane-start`](#lane-start)                 | beside the message command                              | Starting a lane or a project                               | no       | Nothing offers a new lane                        |
+| [Accounts command](#accounts-command)       | `accounts`                                              | Switching accounts                                         | no       | That part does not show                          |
+| [`fleet-confirm`](#fleet-confirm)           | `fleetConfirm`, else `/usr/local/libexec/fleet-confirm` | Face ID or Touch ID approvals                              | no       | Approvals work without a scan                    |
+| [Telemetry page](#telemetry-page)           | `telemetry`                                             | Tokens, quota, disks, costs                                | no       | Each part says it is not connected               |
+| [Prototype catalogue](#prototype-catalogue) | `catalogue`                                             | The list of prototypes                                     | no       | The page says it is not connected                |
+| [Sign-in gate](#sign-in-gate)               | `address`                                               | A public address                                           | no       | This computer and Tailscale only                 |
 
 Settings go in the `.ultimate/settings.json` of the project that serves the cockpit:
 
@@ -94,10 +94,10 @@ from the environment.
 Read by `extensions/cockpit-messages/bld.ts`; its [README](../../extensions/cockpit-messages/README.md) says what the page
 shows. Each call has 10 seconds and must end with exit code 0.
 
-| Call              | Answer                                                                                                                        |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `messages --json` | `{"v":1,"messages":[…]}`, the messages between lanes, newest first                                                            |
-| `health --json`   | `{"v":1,"parts":[…]}`: `part` (`lanes`, `messages`, `answers`), `state` (`working`, `off`, `broken`), `text` and `fix`        |
+| Call              | Answer                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `messages --json` | `{"v":1,"messages":[…]}`, the messages between lanes, newest first                                                                    |
+| `health --json`   | `{"v":1,"parts":[…]}`: `part` (`lanes`, `messages`, `answers`), `state` (`working`, `off`, `broken`), `text` and `fix`                |
 | `lanes --json`    | a bare list, used only to find each place's own Pi Durable agent: `agent`, `state`, `folder`, `name`, `port`. It is not the lane list |
 
 A Mac also needs `bld phone pair` and `bld phone verify`; see [On a Mac](#on-a-mac).

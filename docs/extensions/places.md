@@ -5,11 +5,11 @@ Part of the [extension guide](../../extensions/README.md).
 The window looks for extension folders in three places. When two have the same folder name, the later place wins and
 replaces the whole extension, both facets:
 
-| Source    | Folder                            | For                                                                |
-| --------- | --------------------------------- | ------------------------------------------------------------------ |
-| `builtin` | `extensions/` in the window checkout | features shipped with the window                           |
-| `user`    | `~/.ultimate/extensions/`         | Your additions, in every project                                   |
-| `project` | `<project>/.ultimate/extensions/` | One project's tools and apps, committed with the project; wins all |
+| Source    | Folder                               | For                                                                |
+| --------- | ------------------------------------ | ------------------------------------------------------------------ |
+| `builtin` | `extensions/` in the window checkout | features shipped with the window                                   |
+| `user`    | `~/.ultimate/extensions/`            | Your additions, in every project                                   |
+| `project` | `<project>/.ultimate/extensions/`    | One project's tools and apps, committed with the project; wins all |
 
 A tool name follows the same layering: a project or user extension may override a built-in's tool (a project `bash`
 replaces coding-tools'). Two extensions of the same source may not share one: the one that loaded second fails with

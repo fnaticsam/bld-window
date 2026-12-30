@@ -95,23 +95,26 @@ export function withUltimates(
   known: { asks: Ask[]; unread: Unread[] },
   reads: Read[],
   lastCards = new Map<string, number>(),
-): { asks: Ask[]; said: Said[]; unread: Unread[]; stopped: string[] } {
+): { asks: Ask[]; said: Said[]; hadAsked: Said[]; unread: Unread[]; stopped: string[] } {
   const inLedger = new Set(known.asks.map(asSeen))
   const own = reads.flatMap((read) =>
     read.questions.asks.map((ask) => askOf(ask, read)).filter((ask) => !inLedger.has(asSeen(ask))),
   )
   const asks = [...known.asks, ...own].toSorted((a, b) => b.at - a.at)
-  const asking = new Set(asks.filter(({ todo }) => todo === undefined).map(({ laneId }) => laneId))
-  for (const { laneId, at } of known.asks)
-    if (laneId) lastCards.set(laneId, Math.max(at, lastCards.get(laneId) ?? 0))
-  const wasOnCard = ({ laneId, at }: ChatQuestion) =>
-    Math.abs(at - (lastCards.get(laneId) ?? Number.NEGATIVE_INFINITY)) < sameTurnMs
+  const keyOf = ({ place, laneId }: Pick<Ask, 'place' | 'laneId'>) => `${place} ${laneId}`
+  const asking = new Set(asks.filter(({ todo }) => todo === undefined).map(keyOf))
+  for (const ask of known.asks)
+    if (ask.laneId) lastCards.set(keyOf(ask), Math.max(ask.at, lastCards.get(keyOf(ask)) ?? 0))
+  const wasOnCard = (asked: Said) =>
+    Math.abs(asked.at - (lastCards.get(keyOf(asked)) ?? Number.NEGATIVE_INFINITY)) < sameTurnMs
+  const inChats = reads
+    .flatMap(({ place, chats }) => chats.asked.map((asked) => ({ ...asked, place })))
+    .filter((asked) => !asking.has(keyOf(asked)) && !wasOnCard(asked))
+    .toSorted((a, b) => b.at - a.at)
   return {
     asks,
-    said: reads
-      .flatMap(({ place, chats }) => chats.asked.map((asked) => ({ ...asked, place })))
-      .filter((asked) => !asking.has(asked.laneId) && !wasOnCard(asked))
-      .toSorted((a, b) => b.at - a.at),
+    said: inChats.filter(({ isOld }) => !isOld),
+    hadAsked: inChats.filter(({ isOld }) => isOld),
     stopped: reads.flatMap(({ place, questions }) => (questions.stopped ? [place] : [])),
     unread: [
       ...known.unread,

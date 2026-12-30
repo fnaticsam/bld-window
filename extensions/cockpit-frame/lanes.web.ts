@@ -50,7 +50,9 @@ export const waitsForOwner = (state: LaneState, count: number) =>
 export const lastWaited = (lane: Lane, state: LaneState, hadAsked: boolean, read?: Asked) =>
   state !== 'ended' &&
   ((state === 'last known' && (hadAsked || lane.state === 'waiting')) ||
-    !!read?.unread.some((of) => !of.detail && of.laneId === lane.id && of.place === lane.place))
+    [...(read?.unread.filter(({ detail }) => !detail) ?? []), ...(read?.hadAsked ?? [])].some(
+      (of) => of.laneId === lane.id && of.place === lane.place,
+    ))
 
 export type Wait = { lead?: string; ask?: Ask; text?: string; at?: number }
 

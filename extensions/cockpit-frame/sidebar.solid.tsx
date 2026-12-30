@@ -24,7 +24,6 @@ import {
   shownWorkers,
   splitEnded,
   stateText,
-  waitsForOwner,
   workerTree,
 } from './lanes.web.ts'
 import type { Branch, News, Wait } from './lanes.web.ts'
@@ -371,7 +370,7 @@ export function Sidebar(props: {
   countOf: (lane: string) => number
   landed: LandedRead
   ended: (lane: Lane) => boolean
-  waited: (lane: Lane) => boolean
+  waits: (lane: Lane) => boolean
   waitOf: (lane: Lane) => Wait
   onReopened: (lane: string) => void
   all?: { titleOf: (place: string | null) => string | undefined }
@@ -409,9 +408,8 @@ export function Sidebar(props: {
     [ultimate(), mainRow(), ...others()].filter((lane) => lane !== undefined).length
   const viewport = useViewport()
   const isPhone = () => viewport() === 'phone'
-  const waits = (lane: Lane) =>
-    isPhone() && (waitsForOwner(props.stateOf(lane), props.countOf(lane.id)) || props.waited(lane))
-  const isNew = (lane: Lane) => props.countOf(lane.id) > 0 || !!lane.unseen || waits(lane)
+  const waits = (lane: Lane) => isPhone() && props.waits(lane)
+  const isNew = (lane: Lane) => !!lane.unseen || props.waits(lane)
   const stays = createMemo((last?: string) => {
     const { lane: id } = selection()
     const open = others().find((lane) => lane.id === id)

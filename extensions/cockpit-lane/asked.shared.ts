@@ -145,8 +145,8 @@ export async function lastSaid(open: () => Promise<Opened>): Promise<Chat> {
   }
 }
 
-type Read = { of: string; at: number; chat: Chat }
-export type Resting = { id: string; of: string; read: () => Promise<Chat> }
+type Read = { of?: string; at: number; chat?: Chat; isUnread: boolean }
+export type Resting = { id: string; of?: string; read?: () => Promise<Chat> }
 
 const againAfterMs = 5 * 60_000
 const unreadAgainAfterMs = 30_000
@@ -155,20 +155,28 @@ export function askedReader(now: () => number) {
   const reads = new Map<string, Read>()
   const running = new Map<string, Promise<void>>()
 
-  const isCurrent = (read: Read | undefined, of: string) =>
-    read?.of === of &&
-    now() - read.at < (read.chat.state === 'unread' ? unreadAgainAfterMs : againAfterMs)
+  const isCurrent = (read: Read | undefined, of?: string) =>
+    !!read &&
+    read.of === of &&
+    now() - read.at < (read.isUnread ? unreadAgainAfterMs : againAfterMs)
 
   async function readAll(resting: Resting[]) {
     for (const { id, of, read } of resting)
-      if (!isCurrent(reads.get(id), of)) {
-        const chat = await read()
-        reads.set(id, { of, at: now(), chat })
+      if (read && !isCurrent(reads.get(id), of)) {
+        const got = await read()
+        const last = reads.get(id)
+        const isUnread = got.state === 'unread'
+        const chat = isUnread ? (last?.of === of ? last?.chat : undefined) : got
+        reads.set(id, { of, at: now(), chat, isUnread })
       }
   }
 
   return (place: string, resting: Resting[]) => {
-    const isMissing = resting.some(({ id, of }) => !isCurrent(reads.get(id), of))
+    for (const { id, read } of resting) {
+      const known = reads.get(id)
+      if (known && !read) known.isUnread = true
+    }
+    const isMissing = resting.some(({ id, of, read }) => read && !isCurrent(reads.get(id), of))
     if (isMissing && !running.has(place)) {
       const all = readAll(resting).finally(() => running.delete(place))
       running.set(place, all)
@@ -179,10 +187,10 @@ export function askedReader(now: () => number) {
       if (id.startsWith(`${place} `) && !named.has(id)) reads.delete(id)
     return {
       saidIn: ({ id, of }: Resting) => {
-        const read = reads.get(id)
-        return read?.of === of ? read.chat : undefined
+        const known = reads.get(id)
+        return of === undefined || known?.of === of ? known : undefined
       },
-      checking: resting.some(({ id, of }) => reads.get(id)?.of !== of),
+      checking: resting.some(({ id, of, read }) => read && reads.get(id)?.of !== of),
     }
   }
 }

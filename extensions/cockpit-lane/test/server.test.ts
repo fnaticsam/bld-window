@@ -76,6 +76,7 @@ async function garden(older: Older = busyRelease()) {
     far: undefined as (() => string) | undefined,
     said: 'Ripe.',
     copy: undefined as FarRun | undefined,
+    now: 5,
   }
   const asked: string[] = []
   const streams: ServerResponse[] = []
@@ -253,15 +254,18 @@ async function garden(older: Older = busyRelease()) {
     maker,
     hostname: () => 'box',
     processes: () => linuxProcesses(root),
-    remote: remoteSessions(async () => {
-      if (!behaviour.far) throw new Error('No other machine in this test')
-      return behaviour.far()
-    }),
+    remote: remoteSessions(
+      async () => {
+        if (!behaviour.far) throw new Error('No other machine in this test')
+        return behaviour.far()
+      },
+      () => Date.now() + behaviour.now,
+    ),
     copy: async (...request) => {
       if (!behaviour.copy) throw new Error('No other machine in this test')
       return await behaviour.copy(...request)
     },
-    now: () => 5,
+    now: () => behaviour.now,
   })
   const ctx = { host, signal: new AbortController().signal } as unknown as ActionContext
   const open = async () => await actions.session({ place: 'garden' }, ctx)
@@ -1520,6 +1524,35 @@ it('lists what the idle @ultimate asked in plain words until the user replies', 
   expect((await askedInChats()).asked).toMatchObject([
     { laneId: 'ultimate:garden', text: 'The hose is mended. Shall I water it?' },
   ])
+})
+
+it('remembers that a lane asked while its computer or chat gives no answer', async () => {
+  const { askedInChats, behaviour, feed } = await garden()
+  const idle: ServerLane = { ...feed.lanes[1], id: 'l-2', host: 'laptop', state: 'idle' }
+  feed.lanes.splice(0, 2, idle, { ...idle, id: 'l-3', host: 'box' })
+  const says = (text: string) => () => {
+    const message = { id: 'm1', stop_reason: 'end_turn', content: [{ type: 'text', text }] }
+    const chat = `${JSON.stringify({ type: 'assistant', message })}\n`
+    const data = deflateSync(chat).toString('base64')
+    const read = { state: 'read', busy: false, size: chat.length, start: 0, data }
+    return JSON.stringify({ ...read, identity: `${key}:${text}` })
+  }
+  const becomes = async (expected: string) => {
+    behaviour.now += 6 * 60_000
+    const shown = async () =>
+      (await askedInChats()).asked.map((of) => `${of.laneId}${of.isOld ? ' old' : ''}`).join()
+    await until(async () => (await shown()) === expected)
+    expect(await shown()).toBe(expected)
+  }
+  behaviour.far = says('Shall I water it?')
+  await becomes('l-2')
+  feed.freshness = { state: 'stale', at: 1, reason: 'No recent reading.' }
+  await becomes('l-2 old')
+  feed.freshness = { state: 'fresh', at: 2 }
+  behaviour.far = undefined
+  await becomes('l-2 old')
+  behaviour.far = says('It is watered.')
+  await becomes('')
 })
 
 function withThreads() {

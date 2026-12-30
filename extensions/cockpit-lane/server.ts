@@ -30,6 +30,7 @@ import type {
   Waiting,
 } from './api.ts'
 import { askedReader, lastSaid } from './asked.shared.ts'
+import type { Resting } from './asked.shared.ts'
 import { isOpenAsk } from './board.ts'
 import { turns } from './turns.ts'
 import { watchedBy } from '../../lib/transcribe.ts'
@@ -1216,14 +1217,14 @@ export function laneActions(sources: Sources) {
     }
     const resting = (
       await Promise.all(
-        lanes.map(async (lane) => {
+        lanes.map(async (lane): Promise<(Resting & { lane: ServerLane })[]> => {
           const isTerminal = lane.lead === 'claude' || lane.lead === 'codex'
           const id = `${place} ${lane.id}`
           if (isTerminal && lane.state === 'idle' && !lane.ended && !lane.questions) {
             const hostFreshness = hosts.find((item) => item.host === lane.host)?.freshness
             if (hostFreshness && hostFreshness.state !== 'fresh') {
               isMissing(lane)
-              return []
+              return [{ lane, id, of: String(lane.lastActivity) }]
             }
             const read = () =>
               lastSaid(() => terminalChat({ host }, place, { lane, hostFreshness }))
@@ -1233,7 +1234,8 @@ export function laneActions(sources: Sources) {
           const lead = await placeLead({ host }, place)
           const main = lead.state === 'found' ? await sources.works.board(lead) : lead
           if (main.state === 'read') await host.need(CockpitApi).activeAt(place, main.latestAt)
-          if (lead.state !== 'found' || main.state !== 'read' || main.resting === null) return []
+          if (lead.state !== 'found' || main.state !== 'read') return [{ lane, id }]
+          if (main.resting === null) return []
           const hasCard = main.messages.some(
             (message) => isOpenAsk(message) && message.from === lead.conversation,
           )
@@ -1249,15 +1251,15 @@ export function laneActions(sources: Sources) {
                 await readUltimate(lead, newest, main.nameOf, AbortSignal.timeout(readChatMs)),
               ),
             }))
-          return hasCard ? [] : [{ lane, id, of: `${lead.pid} ${main.resting}`, read }]
+          return hasCard ? [] : [{ lane, id, of: `${lead.conversation} ${main.resting}`, read }]
         }),
       )
     ).flat()
     const { saidIn, checking } = chatsAsked(place, resting)
     const found = resting.flatMap((item): ChatQuestion[] => {
       const { lane } = item
-      const chat = saidIn(item)
-      if (chat?.state === 'unread') isMissing(lane)
+      const { chat, isUnread } = saidIn(item) ?? {}
+      if (item.read && isUnread) isMissing(lane)
       return chat?.state === 'asked' && lane.lead
         ? [
             {
@@ -1267,6 +1269,7 @@ export function laneActions(sources: Sources) {
               lead: lane.lead,
               at: chat.at,
               text: chat.text,
+              ...(!item.read || isUnread ? { isOld: true as const } : {}),
             },
           ]
         : []

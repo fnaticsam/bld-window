@@ -754,10 +754,11 @@ it('does not ask again in chat what the same turn asked on a card, answered or n
     },
   })
   const lastCards = new Map<string, number>()
-  const onCard = { ...askOfLane, laneId: 'l-1', at }
+  const onCard = { ...askOfLane, place: 'garden', laneId: 'l-1', at }
   expect(withUltimates({ asks: [onCard], unread: [] }, [inChat(at)], lastCards).said).toEqual([])
   const answered = { asks: [], unread: [] }
   expect(withUltimates(answered, [inChat(at + 60_000)], lastCards).said).toEqual([])
+  expect(withUltimates(answered, [{ ...inChat(at), place: 'b' }], lastCards).said).toHaveLength(1)
   expect(withUltimates(answered, [inChat(at + 3_600_000)], lastCards).said).toHaveLength(1)
 })
 

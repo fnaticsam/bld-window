@@ -391,15 +391,15 @@ function Window(props: {
           hostsInView().some(({ host, freshness }) => host === lane.host && isOld(freshness)),
           chat(),
         )
+  const unanswered = () => asks.data()?.asks.filter(({ qid }) => !wasSent(qid))
   const asksToGoOn = (lane: Lane) =>
-    asks.data()?.asks.some(({ laneId, permission }) => permission && laneId === lane.id)
+    unanswered()?.some(({ laneId, permission }) => permission && laneId === lane.id)
   const stateOf = (lane: Lane): LaneState => {
     if (asksToGoOn(lane)) return 'asks'
     const state = known(lane)
     return state === 'idle' && saidIn(lane) ? 'needs a reply' : state
   }
-  const open = createMemo(() => asks.data()?.asks.filter((ask) => ask.delivery !== 'pending'))
-  const unanswered = () => open()?.filter(({ qid }) => !wasSent(qid))
+  const open = createMemo(() => unanswered()?.filter((ask) => ask.delivery !== 'pending'))
   const asksOld = useOldSince(asks.kept)
   const now = useNow(60_000)
   const isLedgerUnread = () => asks.data()?.freshness.state === 'unavailable'
@@ -556,7 +556,8 @@ function Window(props: {
     viewport() === 'phone'
       ? page().page === 'lanes'
       : itemOf(page()) !== 'inbox' && !nav.sidebarHidden()
-  const waits = () => !!inView()?.some((lane) => waitsForOwner(stateOf(lane), countOf(lane.id)))
+  const waitsIn = (lane: Lane) => waitsForOwner(stateOf(lane), countOf(lane.id)) || waited(lane)
+  const waits = () => !!inView()?.some(waitsIn)
   const chooseAll = (on: boolean) => {
     listAll(on)
     if (!on) return
@@ -586,8 +587,8 @@ function Window(props: {
       page={page()}
       place={place().id}
       stateOf={stateOf}
-      waited={waited}
-      waitOf={(lane) => waitOf(lane, now(), unanswered(), asksOld() ? undefined : asks.data())}
+      waits={waitsIn}
+      waitOf={(lane) => waitOf(lane, now(), open(), asksOld() ? undefined : asks.data())}
       work={work()}
     />
   )

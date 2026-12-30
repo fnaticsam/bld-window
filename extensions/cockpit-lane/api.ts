@@ -82,7 +82,7 @@ export type AnswerFiles = { files?: SentFile[][] }
 /** A question of a BLD instance the user answered at `at` (ms), with the answer; its pictures are left out. */
 export type AnsweredAsk = { ask: UltimateAsk; answer: UltimateAnswer; at: number }
 
-/** A question an idle lane ended its last message with. It is only words in a chat: nothing here can answer it. */
+/** A question an idle lane ended its last message with. It is only words in a chat: nothing here can answer it. `isOld`: that chat cannot be read now. */
 export type ChatQuestion = {
   laneId: string
   lane: string
@@ -90,6 +90,7 @@ export type ChatQuestion = {
   lead: LeadKind
   at: number
   text: string
+  isOld?: true
 }
 
 /** What `agents` runs: the settings of a project's agents, `extension/action`. The last two save. */

@@ -115,7 +115,7 @@ export type Silent = Silence & {
 /**
  * `null` → every open ask, newest first, across all places: those in the question ledger, whose reading `freshness`
  * dates, those open only in a lane's terminal, and those a place's own BLD instance asked. `said` are the ones only asked in
- * the words of a chat. `unread` names the lanes whose question is missing here, `behind` those that show something else, so no line says it. `silent` are the lanes that take no messages. `stopped` are the places whose BLD instance is not running here, so questions it had open are not among the asks; that is no fault. With `checking` the terminals, chats and
+ * the words of a chat. `hadAsked` are those whose chat cannot be read now, as last read. `unread` names the lanes whose question is missing here, `behind` those that show something else, so no line says it. `silent` are the lanes that take no messages. `stopped` are the places whose BLD instance is not running here, so questions it had open are not among the asks; that is no fault. With `checking` the terminals, chats and
  * BLD instances are still being read, so theirs may be missing for a few seconds.
  */
 export const AsksAction = actionRef<
@@ -123,6 +123,7 @@ export const AsksAction = actionRef<
   {
     asks: Ask[]
     said: Said[]
+    hadAsked?: Said[]
     unread: Unread[]
     behind?: Unread[]
     silent?: Silent[]

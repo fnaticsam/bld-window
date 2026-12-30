@@ -205,8 +205,9 @@ export function workspaces(host: Host) {
   const Lander = createLander(host, Workspaces, serializeSourceWrites, {
     starter: async (id, context) => host.want(Branches)?.starter(id, context),
     working,
-    conclude: async (tx, id) =>
-      void (await host.need(ConversationsApi).concludeIn(tx, [id], 'landing')),
+    conclude: async (tx, id) => {
+      await host.need(ConversationsApi).concludeIn(tx, [id], 'landing')
+    },
     ownerIn: (tx, id) => host.need(ConversationsApi).ownerIn(tx, id),
     release: (id, context) => releaseOwnHome([id], context),
   })

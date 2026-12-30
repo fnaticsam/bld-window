@@ -61,12 +61,8 @@ function keepKeyboard(editor: () => HTMLTextAreaElement | undefined) {
 
 function createDraftState(props: PromptBoxProps) {
   const local = createLocalDraft()
-  const bound = boundDraft(
-    readValue(props),
-    writeValue(props),
-    cancelUpload,
-    reportUploading(props),
-  )
+  const givenValue = readValue(props)
+  const bound = boundDraft(givenValue, writeValue(props), cancelUpload, reportUploading(props))
   onCleanup(bound.dispose)
   const draft = createMemo<DraftStore>(() =>
     props.onValue ? bound : props.draft === undefined ? local : getDraft(props.draft),
@@ -74,7 +70,7 @@ function createDraftState(props: PromptBoxProps) {
   const [changes, setChanges] = createSignal(0)
   const value = createMemo((): Draft => {
     changes()
-    void props.value
+    givenValue()
     return draft().get()
   })
   createEffect(draft, (current) => {

@@ -16,5 +16,7 @@ export async function watchSteer(
     if (call.kind === 'value') inspect(call.value)
   })
   if (inbox) inspect(inbox.value)
-  return async () => void (await inbox?.stop())
+  return async () => {
+    await inbox?.stop()
+  }
 }

@@ -291,17 +291,14 @@ export default function inboxExtension(host: ExtensionHost) {
   host.react('notices', [NoticeEvent], (tx, { data }) => notice(tx, data.message), {
     from: 'now',
   })
-  host.react(
-    'failures',
-    [RunFailed],
-    async (tx, { data }) =>
-      void (await append(tx, {
-        kind: 'failure',
-        text: data.text.slice(0, TEXT_CHARS),
-        owner: data.owner,
-        conversation: data.conversation,
-      })),
-  )
+  host.react('failures', [RunFailed], async (tx, { data }) => {
+    await append(tx, {
+      kind: 'failure',
+      text: data.text.slice(0, TEXT_CHARS),
+      owner: data.owner,
+      conversation: data.conversation,
+    })
+  })
   return defineExtension({
     name: 'inbox',
     hooks: [

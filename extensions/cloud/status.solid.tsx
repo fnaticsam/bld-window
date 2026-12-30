@@ -184,7 +184,11 @@ function CloudPopover(props: { state: CloudState; refetch: () => Promise<unknown
       : props.state.lastError
 
   return (
-    <Popover onOpenChange={(open) => void (open && setFailure(undefined))}>
+    <Popover
+      onOpenChange={(open) => {
+        if (open) setFailure(undefined)
+      }}
+    >
       <StatusPopoverTrigger
         aria-label="Cloud backup"
         class={cn(props.state.backup ? 'text-brand' : props.state.conflict && 'text-warning')}

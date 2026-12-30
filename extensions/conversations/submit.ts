@@ -20,12 +20,13 @@ export const SubmitAfter = defineTask<{ draft: SubmissionDraft }, { phase: 'subm
     runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
 })
 
-export const submitAfter = async (tx: Tx, to: ConversationId, draft: SubmissionDraft) =>
-  void (await tx.createTask(
+export const submitAfter = async (tx: Tx, to: ConversationId, draft: SubmissionDraft) => {
+  await tx.createTask(
     SubmitAfter,
     { draft },
     { conversationId: to, ownership: { kind: 'conversation' }, background: draft.type !== 'input' },
-  ))
+  )
+}
 
 export function answers(host: Pick<ExtensionHost, 'emit'>) {
   const Announce = defineTask<{ entry: EntryId }, { phase: 'emit' }, null>({

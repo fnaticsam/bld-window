@@ -130,7 +130,11 @@ export function CoreStale() {
         )}
       </Match>
       <Match when={restart.error()}>
-        <Popover onOpenChange={(open) => void (!open && restart.clear())}>
+        <Popover
+          onOpenChange={(open) => {
+            if (!open) restart.clear()
+          }}
+        >
           <StatusPopoverTrigger class="text-error hover:text-error data-open:text-error">
             <TriangleAlert class="size-3" />
             restart failed

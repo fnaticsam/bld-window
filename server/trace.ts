@@ -322,8 +322,10 @@ export function callTrace(file: string, retention = { rows: 200_000, days: 7 }) 
     run,
     begin,
     keep: (context: EventContext | undefined) => keepCallAndAncestors(context?.parentCall),
-    seal: (extension: string, sealed: boolean) =>
-      void (sealed ? sealedExtensions.add(extension) : sealedExtensions.delete(extension)),
+    seal: (extension: string, sealed: boolean) => {
+      if (sealed) sealedExtensions.add(extension)
+      else sealedExtensions.delete(extension)
+    },
     marked: () => skippableParentByCallId.size,
     open() {
       if (database) return

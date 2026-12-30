@@ -4,8 +4,8 @@ import type { AssistantMessage, Message, Model, Tool } from '@earendil-works/pi-
 import { createGrammarToolInputProperties } from '@earendil-works/pi-ai/api/constrained-sampling'
 import { convertResponsesMessages } from '@earendil-works/pi-ai/api/openai-responses-shared'
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript'
+import { CodemodeSandbox } from '@earendil-works/pi-codemode'
 import { createCodemodeTool } from '@earendil-works/pi-durable/codemode'
-import type { CodemodeToolOptions } from '@earendil-works/pi-durable/codemode'
 import { expect, it } from 'vitest'
 
 const model: Model<'openai-codex-responses'> = {
@@ -61,7 +61,7 @@ function call(id: string, args: { code?: string }, argumentsError?: string): Mes
 }
 
 // The codemode tool Pi Durable registers, as declared to the model: a grammar tool whose raw input is `code`.
-const codemode = createCodemodeTool({ sandbox: {} } as CodemodeToolOptions) as unknown as Tool
+const codemode = createCodemodeTool({ sandbox: new CodemodeSandbox() }) as unknown as Tool
 const grammarToolInputProperties = createGrammarToolInputProperties([codemode], true)
 
 // A grammar-capable model once answered with JSON its grammar did not accept: Pi recorded that call with `{}` and an

@@ -77,7 +77,13 @@ it('only acts for the preview’s parent on an allowed origin, moving the cursor
   let pressed = 0
   const container = renderSolid(() => (
     <>
-      <Button onClick={() => void pressed++}>Open 4 previews</Button>
+      <Button
+        onClick={() => {
+          pressed++
+        }}
+      >
+        Open 4 previews
+      </Button>
       <div data-cursor />
     </>
   ))

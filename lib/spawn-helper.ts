@@ -42,10 +42,7 @@ type StreamControl = { pause: () => void; resume: () => void; destroy: () => voi
 
 function serve() {
   const send = (reply: Reply, done?: () => void) =>
-    process.send!(reply, (closedHostChannel: Error | null) => {
-      void closedHostChannel
-      done?.()
-    })
+    process.send!(reply, (_closedHostChannel: Error | null) => done?.())
   const aborts = new Map<number, () => void>()
   const children = new Map<number, ChildProcess>()
   const streams = new Map<number, Partial<Record<StreamName, StreamControl>>>()

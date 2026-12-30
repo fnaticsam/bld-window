@@ -128,7 +128,9 @@ it('starts a branch without the goal of the conversation it forks', async () => 
   const { server, requests } = await fixture()
   const parent = await branchFrom(server, { from: 1, prompt: 'Parent work' })
   await settled(server, parent)
-  await server.harness.commit(async (tx) => void (await start(tx, parent, 'Root work', 0)), context)
+  await server.harness.commit(async (tx) => {
+    await start(tx, parent, 'Root work', 0)
+  }, context)
   const child = await branchFrom(server, { from: parent, prompt: 'Child work' })
   await settled(server, child)
   expect((await server.harness.snapshot(Goals, child, context))?.goals ?? []).toEqual([])

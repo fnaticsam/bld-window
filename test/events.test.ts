@@ -9,7 +9,7 @@ import {
   ROOT_CONVERSATION_ID as ROOT,
 } from '@earendil-works/pi-durable'
 import type { Tx } from '@earendil-works/pi-durable'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, expectTypeOf, it, vi } from 'vitest'
 import { context } from '../server/harness.ts'
 import { EventFeed, EventLog, eventLog, eventStatusReader } from '../server/events.ts'
 import type { ExtensionHost } from '../server/extensions.ts'
@@ -356,11 +356,9 @@ export async function typed(host: ExtensionHost, tx: Tx) {
   // @ts-expect-error a landing carries a sha string
   await host.emit(tx, Landed, { sha: 1 })
   host.react('typed', [Landed], (_tx, event) => {
-    const sha: string = event.data.sha
-    void sha
+    expectTypeOf(event.data.sha).toExtend<string>()
   })
   host.react('both', [Landed, Branched], (_tx, event) => {
-    const id: number | undefined = Branched.is(event) ? event.data.id : undefined
-    void id
+    expectTypeOf(Branched.is(event) ? event.data.id : undefined).toExtend<number | undefined>()
   })
 }

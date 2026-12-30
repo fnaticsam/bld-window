@@ -141,7 +141,7 @@ it('types handles by their token and groups cycles into components', () => {
   const echo = apis.need(a, 'a', Echo, false)
   expect(echo.echo('hi')).toBe('HI')
   // @ts-expect-error not part of the echo service
-  void echo.nonsense
+  expect(echo.nonsense).toBeUndefined()
   expect(apis.want(b, 'b', defineApi<object>()('nothing'))).toBeUndefined()
   // a → b → c → a and b ↔ c
   apis.need(a, 'a', defineApi()('b'), false)

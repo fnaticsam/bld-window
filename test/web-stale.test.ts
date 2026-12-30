@@ -1,5 +1,7 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { IncomingMessage } from 'node:http'
+import type { ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,7 +23,10 @@ function page(web: Awaited<ReturnType<typeof createWeb>>) {
       end: (body: string) => resolve(body),
     }
     web
-      .handle({ url: '/', headers: {} } as IncomingMessage, response as unknown as ServerResponse)
+      .handle(
+        Object.assign(new IncomingMessage(new Socket()), { url: '/' }),
+        response as unknown as ServerResponse,
+      )
       .catch(reject)
   })
 }

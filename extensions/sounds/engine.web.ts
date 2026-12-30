@@ -20,7 +20,7 @@ let bandPlaying = false
 let cancelRest: Cancel | undefined
 let quietAtAudioSeconds = 0
 
-const toneContext = () => Tone.getContext() as Tone.Context
+const toneContext = () => Tone.getContext() as Tone.BaseContext & Pick<Tone.Context, 'clockSource'>
 
 function tick() {
   cancelRest?.()
@@ -430,7 +430,10 @@ function orchestra(): Part {
   const timpani = new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 3 }).connect(hall)
   timpani.volume.value = -12
   const t = { cello: laterVoiceStart(), timpani: laterVoiceStart() }
-  const voice: Record<Role, { synth: Tone.PolySynth | Tone.MonoSynth; octave: number }> = {
+  const voice: Record<
+    Role,
+    { synth: Tone.PolySynth | Tone.PolySynth<Tone.FMSynth> | Tone.MonoSynth; octave: number }
+  > = {
     ultimate: { synth: strings, octave: 12 },
     coordinator: { synth: cello, octave: -12 },
     worker: { synth: pluck, octave: 12 },
@@ -450,8 +453,8 @@ function orchestra(): Part {
   const step = walkRoleContour()
   const sound = (role: Role, midi: number, length: string, time: number, velocity: number) => {
     const { synth } = voice[role]
-    if (synth === cello) cello.triggerAttackRelease(hz(midi), length, t.cello(time), velocity)
-    else (synth as Tone.PolySynth).triggerAttackRelease(hz(midi), length, time, velocity)
+    const at = synth === cello ? t.cello(time) : time
+    synth.triggerAttackRelease(hz(midi), length, at, velocity)
   }
   return {
     fixedBpm: 96,

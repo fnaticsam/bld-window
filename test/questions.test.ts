@@ -61,8 +61,12 @@ async function fixture() {
   const openers: (() => Promise<void>)[] = []
   const closers: (() => Promise<void>)[] = []
   const events = eventHost(() => opened.harness, 'messages')
-  openers.push(async () => void (await events.start()))
-  closers.push(async () => void (await events.stop()))
+  openers.push(async () => {
+    await events.start()
+  })
+  closers.push(async () => {
+    await events.stop()
+  })
   const host = createTestExtensionHost({
     ...prepared,
     userHome: home,

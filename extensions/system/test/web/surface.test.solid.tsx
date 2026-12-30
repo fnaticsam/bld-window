@@ -223,7 +223,15 @@ it('zooms lanes and events to the dragged range, and Escape cancels a drag witho
       }),
     )
   let stopped = 0
-  onTestFinished(registerShortcut('escape', () => void stopped++, { description: 'Stop the run' }))
+  onTestFinished(
+    registerShortcut(
+      'escape',
+      () => {
+        stopped++
+      },
+      { description: 'Stop the run' },
+    ),
+  )
   const escape = () => {
     for (const type of ['keydown', 'keyup'])
       document.body.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', bubbles: true }))

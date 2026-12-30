@@ -2442,7 +2442,7 @@ it('posts a cross-project message a crash cut off once, after the restart, and s
 it('stops an outstanding cross-project message with its conversation and marks it failed', async () => {
   const neverAnswers = gate()
   const other = createServer(async (request, response) => {
-    for await (const chunk of request) void chunk
+    await request.toArray()
     await neverAnswers.promise
     response.writeHead(200, { 'Content-Type': 'application/json' }).end('{"result":1}')
   })

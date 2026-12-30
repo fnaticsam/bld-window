@@ -56,6 +56,7 @@
   --cockpit-box: 0 1px 2px #44200e0a, 0 10px 26px #44200e0f;
   --cockpit-box-lift: 0 0 0 1px var(--border), var(--cockpit-box);
   --cockpit-box-corner: 18px;
+  --cockpit-card: 0 0 0 1px #45352a12, 0 1px 2px #44200e0a, 0 6px 16px #44200e0d;
   --cockpit-selected: 0 1px 3px #44200e0e, 0 0 0 1px #46302609;
   --cockpit-glass: #fffdfcc7;
   --cockpit-glass-behind: blur(16px) saturate(1.7);
@@ -227,4 +228,49 @@
 [data-ui='cockpit'] .group\/work > [data-ui='transcript-meta'],
 [data-ui='cockpit'] .group\/work > [data-ui='transcript-meta'] .tabular-nums {
   color: var(--muted-foreground);
+}
+
+/* On a phone the lists around the lanes have the sizes of the lanes' own rows, and a lane's button opens its fold. */
+[data-lane-list='phone'] {
+  & :is(.text-\[12px\], .text-\[0\.75rem\], [data-ui='sidebar-section-header']) {
+    font-size: 0.9375rem;
+  }
+  & :is(.font-mono, .text-\[11px\], [data-ui='sidebar-section-header'] span) {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+  }
+  & .group\/fold {
+    gap: 17px;
+    padding-inline: 19px;
+  }
+}
+[data-lane-fold] {
+  margin: 0;
+  padding: 0 4px 0 28px;
+  --cockpit-branch: transparent;
+  & > button {
+    display: none;
+  }
+  & .truncate {
+    font-size: 0.9375rem;
+    white-space: normal;
+  }
+}
+[data-ui='cockpit-top'][data-list] {
+  height: 60px;
+  white-space: nowrap;
+  align-items: center;
+  & strong {
+    font: 690 18px / 23px var(--font-sans);
+  }
+  & button > :first-child:is(svg, img) {
+    zoom: 1.25;
+  }
+  & :is([data-lane-count], [data-working]) {
+    display: inline-flex;
+    vertical-align: top;
+    color: var(--muted-foreground);
+    margin-right: 10px;
+    font: 14px / 18px var(--font-sans);
+  }
 }

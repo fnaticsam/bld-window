@@ -24,6 +24,7 @@ import { itemOf, useItems } from './pages.web.ts'
 import type { Item } from './pages.web.ts'
 import { menuPlaces } from './places.web.ts'
 import { Badge, PlaceIcon, WaitsDot, WorkingDots } from '../cockpit/ui.solid.tsx'
+import { NewLaneButton } from '../cockpit-lane/ui.solid.tsx'
 
 const OWN_APP = 'open:own-app'
 const MORE = 'show:more'
@@ -65,6 +66,7 @@ export function TopBar(props: {
   isUnread: boolean
   waits: boolean
   working?: { count: number; isPartial: boolean }
+  list?: { count: number | undefined }
   all?: {
     title: string
     isOn: boolean
@@ -116,6 +118,7 @@ export function TopBar(props: {
   return (
     <header
       class="flex h-14 shrink-0 items-stretch border-b bg-sidebar max-md:h-[52px]"
+      data-list={props.list ? '' : undefined}
       data-ui="cockpit-top"
     >
       <DropdownMenu
@@ -147,6 +150,9 @@ export function TopBar(props: {
                 {shownTitle()}
               </strong>
             </span>
+            <Show when={props.list?.count}>
+              {(count) => <span data-lane-count>{plural(count(), 'lane')}</span>}
+            </Show>
             <Show when={props.working?.count ? props.working : undefined}>
               {(working) => <WorkingNow {...working()} />}
             </Show>
@@ -347,6 +353,9 @@ export function TopBar(props: {
         >
           <Search class="size-[17px]" />
         </Button>
+        <Show when={props.list}>
+          <NewLaneButton class="mr-2 shrink-0 max-md:size-11 max-md:after:inset-0" />
+        </Show>
       </Show>
     </header>
   )

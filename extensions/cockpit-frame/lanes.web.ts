@@ -1,4 +1,6 @@
 import { formatAgo } from '../../lib/format.shared.ts'
+import { plainWords } from '../../lib/question-words.shared.ts'
+import type { Ask, AsksAction } from '../cockpit-inbox/refs.ts'
 import type { Lane, Worker } from '../cockpit/refs.ts'
 import type { LaneState } from '../cockpit/ui.solid.tsx'
 import type { LandedAction, UsageAction } from '../cockpit-system/refs.ts'
@@ -45,6 +47,27 @@ export const isQuiet = (lane: Lane, state: LaneState) =>
 export const waitsForOwner = (state: LaneState, count: number) =>
   state === 'asks' || state === 'needs a reply' || count > 0
 
+export type Wait = { lead?: string; ask?: Ask; text?: string; at?: number }
+
+type Asked = (typeof AsksAction)['result']
+export function waitOf(lane: Lane, now: number, open: Ask[] = [], read?: Asked): Wait {
+  const isOld = !read || (read.freshness.state === 'stale' && now - read.freshness.at > MINUTE)
+  const isIts = (of: Partial<Ask>) => !isOld && of.laneId === lane.id && of.place === lane.place
+  const missing = read?.unread.find(isIts)
+  const asks = open.filter((ask) => isIts(ask) && !missing?.readAt)
+  const said = read?.said.find(isIts)
+  if (!asks.length)
+    return said
+      ? { lead: 'Needs a reply', text: plainWords(said.text), at: said.at }
+      : { lead: 'Waiting for you' }
+  const ask = asks.find(({ permission }) => permission) ?? asks[0]
+  const count = asks.reduce((sum, { questions }) => sum + questions.length, 0)
+  const isPartial = !!missing?.more || read?.freshness.state !== 'fresh' || !!read.checking
+  const several = count > 1 && `${isPartial ? 'At least ' : ''}${count} questions`
+  if (several && ask.permission) return { ask, at: ask.at, lead: 'Asks permission and more' }
+  return { ask, at: ask.at, lead: several || (ask.permission ? 'Asks permission' : undefined) }
+}
+
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
@@ -76,7 +99,10 @@ export function grouped(
 }
 
 const listed = (worker: Worker) => worker.kind !== 'command'
-export const shownWorkers = (lane: Lane) => lane.workers?.filter(listed) ?? null
+const lost = (worker: Worker): Worker =>
+  worker.state === 'working' ? { ...worker, state: 'unknown' } : worker
+export const shownWorkers = (lane: Lane, isLost = false) =>
+  lane.workers?.filter(listed).map((worker) => (isLost ? lost(worker) : worker)) ?? null
 export const helpers = (workers: readonly Worker[]) =>
   workers.filter((worker) => worker.kind !== 'workflow').length
 

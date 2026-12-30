@@ -50,12 +50,13 @@ import {
 } from '../cockpit/ui.solid.tsx'
 import type { LaneState, Page } from '../cockpit/ui.solid.tsx'
 import { AsksAction } from '../cockpit-inbox/refs.ts'
+import { wasSent } from '../cockpit-inbox/ui.solid.tsx'
 import { PhotoAction, PrototypesAction, SystemAction } from '../cockpit-design/refs.ts'
 import { readDocsAhead } from '../cockpit-design/ui.solid.tsx'
 import { SessionAction, WorkAction } from '../cockpit-lane/refs.ts'
 import { LaneCloser, openWork, ultimateLaneState } from '../cockpit-lane/ui.solid.tsx'
 import { FleetAction, IconsAction, LandedAction, PanelAction } from '../cockpit-system/refs.ts'
-import { isQuiet, notClosed, waitsForOwner, workingNow } from './lanes.web.ts'
+import { isQuiet, notClosed, waitOf, waitsForOwner, workingNow } from './lanes.web.ts'
 import { hasMenu, Menu, useKeyboardUp } from './menu.solid.tsx'
 import { itemOf } from './pages.web.ts'
 import { runningIn } from './work.solid.tsx'
@@ -398,6 +399,9 @@ function Window(props: {
     return state === 'idle' && saidIn(lane) ? 'needs a reply' : state
   }
   const open = createMemo(() => asks.data()?.asks.filter((ask) => ask.delivery !== 'pending'))
+  const unanswered = () => open()?.filter(({ qid }) => !wasSent(qid))
+  const asksOld = useOldSince(asks.kept)
+  const now = useNow(60_000)
   const isLedgerUnread = () => asks.data()?.freshness.state === 'unavailable'
   const waiting = (id: string) => {
     const shown = open()
@@ -556,12 +560,19 @@ function Window(props: {
     if (viewport() === 'phone') nav.open({ page: 'lanes' })
     else if (itemOf(nav.page()) === 'inbox' || isOfOne(nav.page())) nav.open({ page: 'agent' })
   }
+  const ended = (of: Lane) => stateOf(of) === 'ended' && (viewport() !== 'phone' || !countOf(of.id))
+  const laneCount = () => {
+    const lead = main()
+    const isMain = ({ id }: Lane) => !isAll() && !!lead && 'lane' in lead && id === lead.lane
+    return inView()?.filter((lane) => !ended(lane) || isMain(lane)).length
+  }
   const titleOf = (id: string | null) => props.places.find((item) => item.id === id)?.title
   const sidebar = () => (
     <Sidebar
       all={isAll() ? { titleOf } : undefined}
       asksOf={asksOf}
       countOf={countOf}
+      ended={ended}
       error={isAll() ? all().error : lanes.error()?.message}
       hosts={isAll() ? all().hosts : hosts()}
       landed={news()}
@@ -571,6 +582,7 @@ function Window(props: {
       page={page()}
       place={place().id}
       stateOf={stateOf}
+      waitOf={(lane) => waitOf(lane, now(), unanswered(), asksOld() ? undefined : asks.data())}
       work={work()}
     />
   )
@@ -594,6 +606,7 @@ function Window(props: {
           elsewhereUnread={isElsewhereUnread()}
           icons={icons.data()?.icons}
           isUnread={isAsksUnread()}
+          list={page().page === 'lanes' ? { count: laneCount() } : undefined}
           looked={lanes.data()?.looked ?? props.looked}
           nav={nav}
           place={place()}

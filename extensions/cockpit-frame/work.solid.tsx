@@ -39,6 +39,7 @@ import { hrefOf } from './address.web.ts'
 import { joined, LaneFold, through } from './fold.solid.tsx'
 import { useOpened } from './opened.web.ts'
 import { stateText } from './lanes.web.ts'
+import type { Wait } from './lanes.web.ts'
 import { AgentRow, selected } from './row.solid.tsx'
 import { clock } from './times.web.ts'
 import { toldBy } from './told.web.ts'
@@ -68,6 +69,7 @@ export function UltimateRow(props: {
   questions: number
   count: number
   work: WorkRead
+  wait?: Wait
 }) {
   const now = useNow(60_000)
   const does = createMemo(() => ultimateDoes(props.work))
@@ -82,6 +84,12 @@ export function UltimateRow(props: {
     return at && (props.questions || waits() || told() || (props.count && does().word === 'idle'))
       ? formatAgo(at, now())
       : restingFor(does().word, at, now())
+  }
+  const landings = () => openWork(props.work)?.landings ?? []
+  const latest = () => {
+    const [last] = landings()
+    const word = last?.pushed ? 'Merged' : 'Landed, not pushed'
+    return last && { at: last.at, word, title: last.title ?? groupLandings([last])[0].label }
   }
   return (
     <AgentRow
@@ -99,6 +107,17 @@ export function UltimateRow(props: {
       line={told()?.line ?? task()}
       name={props.lane.name}
       on={props.open}
+      phone={{
+        lane: props.lane,
+        place: props.place,
+        wait: props.wait,
+        told: told(),
+        latest: latest(),
+        fold: latest() && {
+          id: `${props.place}/landed`,
+          text: `${landings().length} ${landings()[0].pushed ? 'merged' : 'landed'}`,
+        },
+      }}
       said={said()}
       standing="ultimate"
       waits={waits()}

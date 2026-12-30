@@ -27,7 +27,7 @@ import {
   waitsForOwner,
   workerTree,
 } from './lanes.web.ts'
-import type { Branch, News } from './lanes.web.ts'
+import type { Branch, News, Wait } from './lanes.web.ts'
 import { isOld, LeadMark, leadNames, OrHealth } from '../cockpit/ui.solid.tsx'
 import { hrefOf } from './address.web.ts'
 import { clock, hostNote } from './times.web.ts'
@@ -46,7 +46,7 @@ import { LaneFold, tag, through, twist } from './fold.solid.tsx'
 import { Foot, useUsage } from './foot.solid.tsx'
 import { useOpened } from './opened.web.ts'
 import { toldBy } from './told.web.ts'
-import { AgentRow, row, selected } from './row.solid.tsx'
+import { AgentRow, LaneBox, row, selected } from './row.solid.tsx'
 
 const scrolled = new Map<string, number>()
 
@@ -234,15 +234,17 @@ function LaneRow(props: {
   of?: string
   old: boolean
   off: boolean
+  wait?: Wait
   landed: LandedRead
   limits: string[]
 }) {
   const now = useNow(60_000)
+  const viewport = useViewport()
   const on = () => props.selection.lane === props.lane.id && !props.selection.worker
   const asks = () => props.state === 'asks' || props.state === 'needs a reply'
   const isResting = () => isQuiet(props.lane, props.state)
   const news = createMemo(() => newsOf(props.lane, props.landed?.landed ?? {}))
-  const workers = createMemo(() => shownWorkers(props.lane))
+  const workers = createMemo(() => shownWorkers(props.lane, props.old && viewport() === 'phone'))
   const folds = () => news().length > 0 || !!workers()?.length
   const waits = () => {
     if (props.state === 'needs a reply') return 'Needs a reply'
@@ -278,10 +280,18 @@ function LaneRow(props: {
       .filter(Boolean)
       .join(', ')
   }
+  const fold = () => {
+    const all = workers() ?? []
+    if (!all.length) return `${news().length} merged`
+    const count = running(all) || helpers(all)
+    if (props.lane.workersComplete || props.checking) return plural(count, 'worker')
+    return `${count}+ workers`
+  }
+  const saysMain = () => props.main && (told() || viewport() === 'phone')
   const isOffered = useCloses()
   const closes = () => isOffered() && canClose(props.lane, props.state)
   return (
-    <>
+    <LaneBox isCard={!!props.wait}>
       <div class="group/lane relative">
         <AgentRow
           Mark={(mark) => <LeadMark class={mark.class} lead={props.lane.lead} />}
@@ -292,11 +302,17 @@ function LaneRow(props: {
           line={told()?.line ?? (folds() && !asks() && !props.count ? undefined : about())}
           name={props.lane.name}
           on={on()}
+          phone={{
+            lane: props.lane,
+            place: props.place,
+            wait: props.wait,
+            off: props.off,
+            told: told(),
+            latest: props.landed?.freshness.state === 'fresh' ? news()[0] : undefined,
+            fold: folds() ? { id: props.lane.id, text: fold() } : undefined,
+          }}
           said={said()}
-          tag={
-            props.project ??
-            (props.twin ? props.lane.host : props.main && told() ? 'main' : undefined)
-          }
+          tag={props.project ?? (props.twin ? props.lane.host : saysMain() ? 'main' : undefined)}
           waits={waits()}
           whole={told()?.whole}
           yields={closes() ? besideX : undefined}
@@ -331,7 +347,7 @@ function LaneRow(props: {
           workers={workers()}
         />
       </Show>
-    </>
+    </LaneBox>
   )
 }
 
@@ -354,6 +370,8 @@ export function Sidebar(props: {
   asksOf: (lane: string) => number
   countOf: (lane: string) => number
   landed: LandedRead
+  ended: (lane: Lane) => boolean
+  waitOf: (lane: Lane) => Wait
   onReopened: (lane: string) => void
   all?: { titleOf: (place: string | null) => string | undefined }
 }) {
@@ -382,7 +400,7 @@ export function Sidebar(props: {
       (lane) =>
         lane.id !== mainLane()?.id &&
         lane.id !== ultimate()?.id &&
-        (props.stateOf(lane) !== 'ended' || lane.id === selection().lane),
+        (!props.ended(lane) || lane.id === selection().lane),
     ),
   )
   const mainRow = () => (mainLane()?.id === ultimate()?.id ? undefined : mainLane())
@@ -431,6 +449,12 @@ export function Sidebar(props: {
     (props.lanes ?? []).some((other) => other.id !== lane.id && other.name === lane.name)
   const viewport = useViewport()
   const isPhone = () => viewport() === 'phone'
+  const waitIn = (lane: Lane) =>
+    isPhone() && waitsForOwner(props.stateOf(lane), props.countOf(lane.id))
+      ? props.waitOf(lane)
+      : undefined
+  const cardsFirst = (lanes: Lane[]) =>
+    [true, false].flatMap((isCard) => lanes.filter((lane) => !!waitIn(lane) === isCard))
   const first = createMemo(() => {
     if (!isPhone() || props.all) return []
     const all = [ultimate(), mainRow(), ...groups().awake].filter((lane) => lane !== undefined)
@@ -467,7 +491,7 @@ export function Sidebar(props: {
       .toSorted((a, b) => (isByHost ? a.id.localeCompare(b.id) : 0))
   })
   const OwnUltimate = (item: { lane: Lane }) => (
-    <>
+    <LaneBox isCard={!!waitIn(item.lane)}>
       <UltimateRow
         asked={props.stateOf(item.lane) === 'needs a reply'}
         count={props.countOf(item.lane.id)}
@@ -475,6 +499,7 @@ export function Sidebar(props: {
         open={selection().lane === item.lane.id}
         place={props.place}
         questions={props.asksOf(item.lane.id)}
+        wait={waitIn(item.lane)}
         work={props.work}
       />
       <UltimateThreads
@@ -490,7 +515,7 @@ export function Sidebar(props: {
         place={props.place}
         work={props.work}
       />
-    </>
+    </LaneBox>
   )
   const Row = (item: { lane: Lane; main?: boolean; project?: string }) => (
     <LaneRow
@@ -509,6 +534,7 @@ export function Sidebar(props: {
       selection={selection()}
       state={props.stateOf(item.lane)}
       twin={twin(item.lane)}
+      wait={waitIn(item.lane)}
     />
   )
   const Section = (item: { of: ReturnType<typeof sections>[number] }) => {
@@ -522,7 +548,7 @@ export function Sidebar(props: {
             {(note) => <span class={cn(tag, 'ml-auto')}>{note()}</span>}
           </Show>
         </h3>
-        <For each={item.of.awake} keyed={(lane) => lane.id}>
+        <For each={cardsFirst(item.of.awake)} keyed={(lane) => lane.id}>
           {(lane) => <Row lane={lane()} project={item.of.projectOf(lane())} />}
         </For>
         <Show when={item.of.quiet.length}>
@@ -545,11 +571,12 @@ export function Sidebar(props: {
     <>
       <div
         class="min-h-0 flex-1 overflow-y-auto px-2 pt-2 [scrollbar-width:thin] pb-[calc(0.625rem+var(--cockpit-menu))]"
+        data-lane-list={isPhone() ? 'phone' : undefined}
         onScroll={(event) => scrolled.set(listId(), event.currentTarget.scrollTop)}
         ref={(element) => (list = element)}
       >
         <Show when={!ultimate() || props.work} fallback={<Note>Reading the lanes</Note>}>
-          <div class="mx-2 mt-2 mb-0.5 flex items-center gap-2 pb-1">
+          <div class="mx-2 mt-2 mb-0.5 flex items-center gap-2 pb-1" hidden={isPhone()}>
             <h2 class="font-mono text-[11px] tracking-wider text-muted-foreground max-md:text-[12px] uppercase">
               Lanes
             </h2>

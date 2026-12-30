@@ -6,7 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible.solid.tsx'
-import { cn } from '@/sdk/solid'
+import { cn, useViewport } from '@/sdk/solid'
 import { useOpened } from './opened.web.ts'
 
 export const tag =
@@ -31,9 +31,11 @@ export function LaneFold(props: {
 }) {
   const [unfolded, setUnfolded] = useOpened(() => props.id)
   const shown = () => unfolded() ?? props.opensFor
+  const viewport = useViewport()
   return (
     <Collapsible
       bind={[shown, setUnfolded]}
+      data-lane-fold={viewport() === 'phone' && !props.isInner ? '' : undefined}
       class={cn(
         joined,
         'mb-1',

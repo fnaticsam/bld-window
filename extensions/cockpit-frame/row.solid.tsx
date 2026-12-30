@@ -1,9 +1,12 @@
 import { Dynamic } from '@solidjs/web'
 import type { Component } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
-import { cn } from '@/sdk/solid'
+import { cn, useViewport } from '@/sdk/solid'
 import { WaitsDot } from '../cockpit/ui.solid.tsx'
 import { tag } from './fold.solid.tsx'
+import { PhoneRow } from './phone.solid.tsx'
+import type { OnPhone } from './phone.solid.tsx'
 
 export const selected = 'bg-card shadow-(--cockpit-selected)'
 export const row =
@@ -30,7 +33,7 @@ function CutAtWord(props: { text: string; class: string }) {
   )
 }
 
-export function AgentRow(props: {
+export type Row = {
   Mark: Component<{ class?: string }>
   name: string
   label: string
@@ -46,7 +49,29 @@ export function AgentRow(props: {
   standing?: string
   yields?: string
   dotAt?: string
-}) {
+  phone?: OnPhone
+}
+
+export function LaneBox(props: { isCard: boolean; children: JSX.Element }) {
+  const viewport = useViewport()
+  const card = 'mb-2 bg-card shadow-(--cockpit-card)'
+  return (
+    <Show when={viewport() === 'phone'} fallback={props.children}>
+      <div class={cn('mx-0.5 rounded-[18px]', props.isCard && card)}>{props.children}</div>
+    </Show>
+  )
+}
+
+export function AgentRow(props: Row) {
+  const viewport = useViewport()
+  return (
+    <Show when={viewport() === 'phone'} fallback={<WideRow {...props} />}>
+      <PhoneRow {...props} />
+    </Show>
+  )
+}
+
+function WideRow(props: Row) {
   const isLit = () => props.asks || !!props.waits
   const under = () => props.waits ?? props.line ?? (isLit() ? '' : undefined)
   return (

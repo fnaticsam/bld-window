@@ -338,7 +338,7 @@ function Pane(props: {
 }
 
 const mayBeSent = (draft: Draft) => !!(draft.lost || draft.sentUnscanned)
-const wasSent = (qid: string) => storedDraft(qid)?.state === 'sent' || isOver(qid)
+export const wasSent = (qid: string) => storedDraft(qid)?.state === 'sent' || isOver(qid)
 
 function wentOut(qid: string) {
   const draft = storedDraft(qid)

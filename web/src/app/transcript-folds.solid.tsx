@@ -1,6 +1,7 @@
 import type { ConversationId, EntryRecord, LiveState, ToolSlot } from '@earendil-works/pi-durable'
-import type { AssistantMessage } from '@earendil-works/pi-ai'
+import type { AssistantMessage, ToolCall } from '@earendil-works/pi-ai'
 import { ChevronRight } from '@lucide/solid'
+import type { JSX } from '@solidjs/web'
 import { cn } from 'cn'
 import { createEffect, createMemo, createSignal, flush, For, Show, untrack } from 'solid-js'
 
@@ -199,6 +200,7 @@ export function WorkRow(props: {
   busy: boolean
   label?: string
   actions?: boolean
+  isLiveBelow?: boolean
 }) {
   const summary = createMemo(() =>
     summarizeWorkRun(
@@ -247,7 +249,7 @@ export function WorkRow(props: {
     }
     return deadline(tuckMs, () => setSettled(true))
   })
-  const live = () => working() || !settled()
+  const live = () => !props.isLiveBelow && (working() || !settled())
   const tucking = () => !working() && !settled()
   const thought = createMemo<readonly WorkThought[] | undefined>((previous) =>
     props.working ? narrative()?.summary : tucking() ? previous : undefined,
@@ -263,7 +265,8 @@ export function WorkRow(props: {
     )
     props.onOpenChange(false)
     flush()
-    if (scroll) scroll.scrollTop += to.getBoundingClientRect().bottom - target
+    if (scroll && to.getClientRects().length)
+      scroll.scrollTop += to.getBoundingClientRect().bottom - target
   }
   const where = () =>
     props.runKey === 'work-after:start'
@@ -272,6 +275,7 @@ export function WorkRow(props: {
   return (
     <Collapsible
       class="group/work relative isolate @container"
+      data-empty={props.isLiveBelow && props.working && !props.open ? '' : undefined}
       onOpenChange={(open) => props.onOpenChange(open)}
       open={props.open}
     >
@@ -325,7 +329,7 @@ export function WorkRow(props: {
               {summary().more} more
             </Show>
           </span>
-          <Show when={elapsed() !== undefined}>
+          <Show when={elapsed() !== undefined && !(props.isLiveBelow && props.working)}>
             <span class="shrink-0 text-muted-foreground/50 max-md:text-muted-foreground tabular-nums">
               {formatDuration(elapsed()!)}
             </span>
@@ -451,6 +455,94 @@ const scrollParent = (element: Element) => {
   for (let parent = element.parentElement; parent; parent = parent.parentElement)
     if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent
   return undefined
+}
+
+function turnOf(entries: readonly EntryRecord[]) {
+  const said = entries.flatMap(({ model }) => model?.[0] ?? [])
+  const asked = said.findLastIndex(({ role }) => role === 'user')
+  const answered = said.findLastIndex(
+    (message) => message.role === 'assistant' && message.stopReason !== 'toolUse',
+  )
+  return said.slice(Math.max(asked, answered + 1))
+}
+
+function stepOf({ name, arguments: args }: ToolCall) {
+  if (/^exec\b/.test(name)) return 'Working'
+  const command = args.command ?? args.cmd
+  const { description, path } = args
+  if (typeof command === 'string')
+    return typeof description === 'string' && description.trim() ? description : `$ ${command}`
+  const file = typeof path === 'string' && path.split('/').findLast(Boolean)
+  return file ? `${name[0]?.toUpperCase()}${name.slice(1)} ${file}` : name
+}
+
+export function TypingRow(props: {
+  entries: readonly EntryRecord[]
+  loadedFrom: number
+  results: Map<string, ToolResult>
+  open: boolean
+  onOpenChange: ((open: boolean) => void) | undefined
+  workers: JSX.Element
+}) {
+  const turn = createMemo(() => turnOf(props.entries))
+  const now = useNow(1000)
+  const elapsed = () => {
+    const [first] = turn()
+    const oldest = props.entries.find(({ id, model }) => id >= props.loadedFrom && model?.length)
+    const isCut = first?.role !== 'user' && first === oldest?.model?.[0]
+    return now() - ((!isCut && first?.timestamp) || Infinity)
+  }
+  const step = createMemo(() => {
+    const { results } = props
+    const latest = turn().findLastIndex(
+      ({ role }, at, said) => role === 'toolResult' && said[at + 1]?.role === 'assistant',
+    )
+    const call = turn()
+      .slice(latest + 1)
+      .flatMap((message) => (message.role === 'assistant' ? message.content : []))
+      .findLast((block): block is ToolCall => block.type === 'toolCall' && !results.has(block.id))
+    return call ? stepOf(call) : 'Working'
+  })
+  return (
+    <div data-ui="typing-row">
+      <div class="relative flex min-h-8 items-center gap-2.5 text-[0.875rem]">
+        <span
+          aria-hidden="true"
+          class="flex h-[32px] w-[50px] shrink-0 items-center justify-center gap-[3px] rounded-[16px_16px_16px_5px] border bg-card"
+        >
+          <For each={[0, 0.16, 0.32]}>
+            {(delay) => (
+              <i
+                class="size-[6px] animate-typing-hop rounded-full bg-(--cockpit-working,var(--brand))"
+                style={{ 'animation-delay': `${delay}s` }}
+              />
+            )}
+          </For>
+        </span>
+        <span class={cn('min-w-0 flex-1 truncate', step().startsWith('$ ') && 'font-mono text-xs')}>
+          {step()}
+        </span>
+        <Show when={elapsed() >= 1000}>
+          <span class="shrink-0 text-[0.75rem] text-muted-foreground tabular-nums">
+            {formatDuration(elapsed())}
+          </span>
+        </Show>
+        <Show when={props.onOpenChange}>
+          {(change) => (
+            <Button
+              aria-expanded={props.open ? 'true' : 'false'}
+              aria-label={`${props.open ? 'Hide' : 'Show'} the steps so far`}
+              class="absolute inset-x-0 -top-3 bottom-0 h-auto"
+              onClick={() => change()(!props.open)}
+              size={null}
+              variant={null}
+            />
+          )}
+        </Show>
+      </div>
+      {props.workers}
+    </div>
+  )
 }
 
 const neverKeep = () => false

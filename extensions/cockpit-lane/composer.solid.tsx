@@ -27,7 +27,7 @@ import { dropRemoved, laneFilesUntil, partsOf } from './attach.web.ts'
 import { tooLong } from './messages.shared.ts'
 import { press, pressed, ReceiptEntry } from './drafts.web.ts'
 import type { useDraft, Outgoing } from './drafts.web.ts'
-import { helpers, leadNames } from './names.web.ts'
+import { countIn, helpers, leadNames } from './names.web.ts'
 import { isPush, pushPrompt } from './push.shared.ts'
 import { PushButton, Pushed, pushHeld } from './push.solid.tsx'
 import { CheckMessageAction, ReceiptsAction, SendAction } from './refs.ts'
@@ -365,7 +365,7 @@ function teamOf(lane: Lane) {
   const count = (amount: number, one: string) => `${amount} ${one}${amount === 1 ? '' : 's'}`
   if (!lane.workers) return undefined
   const workers = helpers(lane.workers)
-  const running = workers.filter((worker) => worker.state === 'working').length
+  const running = countIn(workers, 'working')
   if (running) return `${count(running, 'worker')} running`
   if (workers.length) return count(workers.length, 'worker')
   return lane.prs?.length ? count(lane.prs.length, 'pull request') : undefined

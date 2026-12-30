@@ -17,7 +17,7 @@ export function keepInPlace(scroll: HTMLElement, content: HTMLElement, follower:
     const found: Element[] = []
     for (let child = content.lastElementChild; child; child = child.previousElementSibling) {
       const { top, bottom, height } = child.getBoundingClientRect()
-      if (height === 0) continue
+      if (height === 0 || child.matches('[data-ui="typing-row"]')) continue
       if (bottom <= view.top) break
       if (top < view.bottom) found.unshift(child)
     }

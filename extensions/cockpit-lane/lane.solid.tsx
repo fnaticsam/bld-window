@@ -59,6 +59,7 @@ import { fromLastMessage, hasMessage, withEarlier, withLatest } from './loaded.w
 import type { Loaded } from './loaded.web.ts'
 import { answersIn, isMessage } from './messages.shared.ts'
 import { newLine, saidIn, useSeen } from './seen.solid.tsx'
+import { TeamLine } from './team.solid.tsx'
 import { leadNames } from './names.web.ts'
 import { LandingProgress } from './progress.solid.tsx'
 import { chatLane, chatNamed } from '../../lib/chat-lane.shared.ts'
@@ -826,6 +827,8 @@ function OpenChat(props: {
   }
   const skipped = () => loaded().skipped + loaded().skippedEarlier
   const hasEnded = () => !props.worker && props.lane?.state === 'offline'
+  const isHeld = () =>
+    !!props.session.asksPermission || !!props.session.asking || hasEnded() || !!stale()
   const sending = (): Session['sending'] =>
     hasEnded()
       ? {
@@ -935,11 +938,18 @@ function OpenChat(props: {
           after={end()}
           before={start()}
           busy={props.session.busy}
-          isHeld={props.session.asksPermission === true}
+          isHeld={isHeld()}
           earlier={older()}
           entries={[...leading(), ...entries()]}
           parts={parts}
           place={place}
+          workers={
+            <Show when={!props.worker && props.session.lead !== 'ultimate' && props.lane}>
+              {(lane) => (
+                <TeamLine lane={lane()} lead={props.session.lead} onOpen={props.onDetails} />
+              )}
+            </Show>
+          }
         />
       </LandingProject>
       <Show when={foldsQuestions()}>{questions()}</Show>

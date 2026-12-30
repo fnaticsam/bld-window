@@ -155,6 +155,8 @@
   --radius-xl: calc(var(--radius) + 4px);
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-pulse-dot: pulse-dot 1.2s ease-in-out infinite;
+  /* Three dots hopping in a chat bubble while the other side works. */
+  --animate-typing-hop: typing-hop 1.3s ease-in-out infinite;
   --animate-glow: glow 3.2s ease-in-out infinite;
   /* Fades softly in; stagger with animation-delay. Opacity only, so a fixed background inside stays on the viewport. */
   --animate-fade-in: fade-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -232,6 +234,16 @@
     }
     50% {
       box-shadow: 0 0 3px 0 var(--glow);
+    }
+  }
+  @keyframes typing-hop {
+    0%,
+    60%,
+    100% {
+      opacity: 0.4;
+    }
+    30% {
+      transform: translateY(-5px);
     }
   }
   @keyframes pulse-dot {

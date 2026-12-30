@@ -24,7 +24,7 @@ import type { Follow } from './follow.ts'
 import { keepInPlace } from './keep-in-place.ts'
 import type { InPlace, Reading } from './keep-in-place.ts'
 import { column } from './layout.ts'
-import { itemKey, useWorkRows, WorkRow } from './transcript-folds.solid.tsx'
+import { itemKey, TypingRow, useWorkRows, WorkRow } from './transcript-folds.solid.tsx'
 import type { Row } from './transcript-folds.solid.tsx'
 
 const nothingLive = {}
@@ -119,6 +119,7 @@ export function EntriesTranscript(props: {
   earlier?: { from: number; load?: () => void }
   before?: JSX.Element
   after?: JSX.Element
+  workers?: JSX.Element
   parts?: ComponentProps<typeof ForeignParts>['value']
 }) {
   const parts = untrack(() => props.parts ?? null)
@@ -202,6 +203,10 @@ export function EntriesTranscript(props: {
     },
   )
   const open = (run: WorkRun, value: boolean) => setOpened((keys) => openIn(keys, run, value))
+  const latestRun = createMemo(() => {
+    const row = rows().at(-1)
+    return row && 'work' in row ? row : undefined
+  })
   const RowView = (row: { row: Row; last: boolean }) => (
     <Show
       when={'work' in row.row ? row.row : undefined}
@@ -225,6 +230,7 @@ export function EntriesTranscript(props: {
           actions={actions}
           busy={props.busy}
           conversationId={undefined}
+          isLiveBelow
           onOpenChange={(value) => open(run(), value)}
           open={isOpenIn(opened(), run())}
           prompt={run().prompt}
@@ -256,6 +262,16 @@ export function EntriesTranscript(props: {
                     </div>
                   )}
                 </For>
+                <Show when={running()}>
+                  <TypingRow
+                    entries={entries()}
+                    loadedFrom={props.earlier?.from ?? Infinity}
+                    onOpenChange={latestRun() && ((value) => open(latestRun()!, value))}
+                    open={!!latestRun() && isOpenIn(opened(), latestRun()!)}
+                    results={results()}
+                    workers={props.workers}
+                  />
+                </Show>
                 {props.after}
               </div>
             </div>

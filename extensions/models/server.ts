@@ -35,6 +35,7 @@ import { DEFAULT_FAMILY } from '../../lib/families.shared.ts'
 import { familiesView, saveFamilies, setDefault } from './families.ts'
 import { checkLogin, fallback, loginChecks as newLoginChecks } from './fallback.ts'
 import { inProcess } from '../../lib/errors.shared.ts'
+import { debounce } from '../../lib/timers.shared.ts'
 import { checkpointEvery } from '../../shared/checkpoint.ts'
 
 export const RetiredLogins = defineDoc<{ flows: JsonObject }>({
@@ -51,9 +52,11 @@ export const docs = [Family]
 interface ProcessLocalLoginFlow {
   profile?: string
   controller: AbortController
+  asked: ReturnType<typeof debounce>
   answer?: (value: string) => void
 }
 const FINISHED_LOGIN_FLOW_LIMIT = 10
+const PAGE_GONE_MS = 15 * 60_000
 
 function liveFlows(host: ExtensionHost) {
   return host.resource('models.login', () => {
@@ -137,7 +140,13 @@ export const actions = {
     const flowId = randomUUID()
     if (profile && [...live.values()].some((flow) => flow.profile === profile))
       throw new Error('Finish the existing profile sign-in first.')
-    const flow: ProcessLocalLoginFlow = { profile, controller: new AbortController() }
+    const pages = flowsForTheirPages(host)
+    const controller = new AbortController()
+    const asked = debounce(PAGE_GONE_MS, () => {
+      pages.delete(flowId)
+      controller.abort()
+    })
+    const flow: ProcessLocalLoginFlow = { profile, controller, asked }
     live.set(flowId, flow)
     let target: { runtime: ModelRuntime; release: () => Promise<void> } | undefined
     const release = async () => {
@@ -159,11 +168,11 @@ export const actions = {
       await release()
       throw error
     }
-    const pages = flowsForTheirPages(host)
     const finished = [...pages].filter(([, shown]) => shown.status !== 'running')
     for (const [key] of finished.slice(0, -FINISHED_LOGIN_FLOW_LIMIT)) pages.delete(key)
     const shown: LoginFlow = { provider, type, status: 'running', prompts: 0, events: [] }
     pages.set(flowId, shown)
+    asked()
     const { signal } = flow.controller
     const device = profile ? Promise.withResolvers<ProfileCode | undefined>() : undefined
     const credentialSafeLoginRejection = (): 'cancel' | 'error' =>
@@ -234,6 +243,7 @@ export const actions = {
         .then(async (status) => {
           device?.resolve(undefined)
           live.delete(flowId)
+          asked.cancel()
           shown.events = []
           delete shown.prompt
           if (status === 'complete') await recordLoginChangeBestEffort(host, provider)
@@ -245,10 +255,12 @@ export const actions = {
     const code = await device?.promise
     return code ? { flowId, code } : { flowId }
   }),
-  flow: implementAction(
-    FlowAction,
-    (args, { host }) => flowsForTheirPages(host).get(text(args, 'flowId')) ?? null,
-  ),
+  flow: implementAction(FlowAction, (args, { host }) => {
+    const flowId = text(args, 'flowId')
+    const shown = flowsForTheirPages(host).get(flowId)
+    if (shown) liveFlows(host).get(flowId)?.asked()
+    return shown ?? null
+  }),
   answer: implementAction(AnswerAction, async (args, ctx) => {
     const flow = running(ctx.host, args)
     if (flow.profile) requireAccountOwner(ctx)

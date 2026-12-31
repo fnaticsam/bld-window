@@ -21,7 +21,7 @@ export type LoginFlow = {
   error?: string
 }
 
-/** `{ flowId }` → the flow, or null for one that is gone, as after a restart. Only the page that started it has its id. */
+/** `{ flowId }` → the flow, or null for one that is gone: after a restart, or 15 minutes after its page last asked. Only the page that started it has its id. */
 export const FlowAction = actionRef<{ flowId: string }, LoginFlow | null>('models', 'flow')
 
 export type ProfileCode = Extract<AuthEvent, { type: 'device_code' }>

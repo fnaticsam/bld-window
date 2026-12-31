@@ -68,6 +68,7 @@ const methodKey = (method: Method) => `${method.provider.id}:${method.type}`
 const typeLabel = (method: Method) => (method.type === 'api_key' ? 'API key' : 'OAuth')
 const lookEveryMs = 1000
 const lostAnswerMs = 10_000
+const ended = 'This login has ended. Start again.'
 const small = 'h-7 text-[0.75rem]'
 
 export function LoginDialog() {
@@ -130,7 +131,15 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
         .action(CancelAction, { flowId: flowId! }, { conversationId, keepalive: true })
         .catch(meansNone),
     )
-  addEventListener('pagehide', () => cancel(), { signal: lifetime.signal })
+  const showEnded = () => {
+    setFlow(undefined)
+    setResult({ error: ended })
+  }
+  const leave = () => {
+    cancel()
+    showEnded()
+  }
+  addEventListener('pagehide', leave, { signal: lifetime.signal })
   lifetime.signal.addEventListener('abort', () => void sendCancel(lifetime.signal.reason), {
     once: true,
   })
@@ -146,11 +155,9 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
         .action(FlowAction, { flowId: id }, options)
         .catch(ignoring(isConnectionLost, () => signal.aborted))
       if (signal.aborted) return
-      if (next !== undefined) {
-        const { provider, type } = method
-        setFlow(next ?? { provider: provider.id, type, status: 'cancel', prompts: 0, events: [] })
-        if (next?.status !== 'running') return
-      }
+      if (next === null) return showEnded()
+      if (next) setFlow(next)
+      if (next && next.status !== 'running') return
       await pace(lookEveryMs, signal).catch(meansNone)
     }
   }
@@ -248,7 +255,7 @@ function FlowView(props: {
     }
   })
   return (
-    <div class="flex flex-col">
+    <div class="flex flex-col" data-not-kept>
       <div class="flex items-center gap-2 border-b border-border/70 px-3 py-2.5">
         <Button
           aria-label="Back to providers"

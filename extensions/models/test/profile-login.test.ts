@@ -7,6 +7,7 @@ it.each(['default', 'spare'])(
   async (profile) => {
     const doc = { flows: {} }
     const tx = { doc: () => doc }
+    vi.useFakeTimers()
     const changed = Promise.withResolvers<string>()
     const finish = Promise.withResolvers<void>()
     const code = {
@@ -67,12 +68,15 @@ it.each(['default', 'spare'])(
     await expect(actions.login(args, ctx)).rejects.toThrow(/existing/)
     const result = await pending
     expect(result.code).toEqual(code)
-    const shown = actions.flow({ flowId: result.flowId }, ctx)
-    expect(shown).toMatchObject({ status: 'running', events: [] })
+    const asks = (minutes: number) =>
+      vi.advanceTimersByTime(minutes * 60_000) && actions.flow({ flowId: result.flowId }, ctx)
+    asks(14)
+    expect(asks(14)).toMatchObject({ status: 'running', events: [] })
     await expect(actions.cancel({ flowId: result.flowId }, other)).rejects.toThrow(/owner/)
     await expect(actions.answer({ flowId: result.flowId, value: 'answer' }, other)).rejects.toThrow(
       /owner/,
     )
+    expect(asks(15)).toBeNull()
     finish.resolve()
     expect(await changed.promise).toBe(profile)
     expect(events).toEqual(profile === 'default' ? [] : ['settle', 'release'])

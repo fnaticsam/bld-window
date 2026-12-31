@@ -88,8 +88,9 @@ Dictation: a mic button in every prompt box records speech and puts its transcri
   stored text or waits for the running one. That is one committed result per key, not one transcriber run: an attempt
   cut off by a restart, or one that failed, runs again. Silence answers `''`. Segment audio waits in
   `<home>/dictation/<take>/` only until its segment settles: settling queues a durable removal task, and opening the
-  host removes any left behind except inputs of segments still running; the document forgets a take an hour after it
-  started once none of its segments runs. It works with a local command or OpenAI (which then bills each segment and the final pass).
+  host removes any left behind except inputs of segments still running; a take that started over an
+  hour ago leaves the document when the next new segment arrives or the host opens, once none of its segments runs. The
+  streamed words also stay in the finished task records in the database. It works with a local command or OpenAI (which then bills each segment and the final pass).
 - **Key:** the `OPENAI_API_KEY` secret (⌘K → Secrets), else an API key Pi's `openai` provider holds while it points at OpenAI's own endpoint. The key is never
   logged or returned. Without one and without a local command, `status` answers `{ available: false, reason }`, the button is dimmed, and tapping it says how to turn it on and
   opens the secret's row in the Secrets panel.

@@ -1592,23 +1592,18 @@ it('remembers that a lane asked while its computer or chat gives no answer', asy
   feed.freshness = { state: 'fresh', at: 2 }
   behaviour.far = undefined
   await becomes('l-2 old')
-  feed.lanes[0] = { ...idle, state: 'offline', lastActivity: 9 }
-  await becomes('l-2')
-  const [ended] = feed.lanes.splice(0, 1)
-  await becomes('l-2')
-  feed.lanes.unshift(ended)
   behaviour.far = says('It is watered.')
   await becomes('')
-  feed.lanes[0] = idle
   behaviour.far = says('Shall I water it?')
   await becomes('l-2')
-  feed.lanes[0] = { ...ended, ended: `${key}:77:then` }
-  feed.lanes[1] = { ...feed.lanes[1], state: 'working', claudeSession: key }
-  await becomes('l-2')
-  feed.lanes[1].host = idle.host
-  const chat = await actions.session({ place: 'garden', lane: idle.id }, ctx)
-  expect(chat).toEqual({ state: 'unavailable', reason: 'This lane has ended.' })
+  feed.lanes[0] = { ...idle, state: 'offline', ended: `${key}:77:then` }
   await becomes('')
+  const chat = () => actions.session({ place: 'garden', lane: idle.id }, ctx)
+  expect(await chat()).toMatchObject({ state: 'open' })
+  feed.lanes[1] = { ...feed.lanes[1], state: 'working', claudeSession: key }
+  expect(await chat()).toMatchObject({ state: 'open' })
+  feed.lanes[1].host = idle.host
+  expect(await chat()).toEqual({ state: 'unavailable', reason: 'This lane has ended.' })
 })
 
 function withThreads() {

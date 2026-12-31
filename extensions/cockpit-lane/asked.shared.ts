@@ -160,7 +160,7 @@ export async function lastSaid(open: () => Promise<Opened>): Promise<Chat> {
 }
 
 type Read = { of?: string; at: number; chat?: Chat; isUnread: boolean }
-export type Resting = { id: string; of?: string; isEnded?: true; read?: () => Promise<Chat> }
+export type Resting = { id: string; of?: string; read?: () => Promise<Chat> }
 
 const againAfterMs = 5 * 60_000
 const unreadAgainAfterMs = 30_000
@@ -175,12 +175,12 @@ export function askedReader(now: () => number) {
     now() - read.at < (read.isUnread ? unreadAgainAfterMs : againAfterMs)
 
   async function readAll(resting: Resting[]) {
-    for (const { id, of, isEnded, read } of resting)
+    for (const { id, of, read } of resting)
       if (read && !isCurrent(reads.get(id), of)) {
         const got = await read()
         const last = reads.get(id)
         const isUnread = got.state === 'unread'
-        const chat = isUnread ? (isEnded || last?.of === of ? last?.chat : undefined) : got
+        const chat = isUnread ? (last?.of === of ? last?.chat : undefined) : got
         reads.set(id, { of, at: now(), chat, isUnread })
       }
   }
@@ -200,9 +200,9 @@ export function askedReader(now: () => number) {
     for (const id of reads.keys())
       if (id.startsWith(`${place} `) && !named.has(id)) reads.delete(id)
     return {
-      saidIn: ({ id, of, isEnded }: Resting) => {
+      saidIn: ({ id, of }: Resting) => {
         const known = reads.get(id)
-        return isEnded || of === undefined || known?.of === of ? known : undefined
+        return of === undefined || known?.of === of ? known : undefined
       },
       checking: resting.some(({ id, of, read }) => read && reads.get(id)?.of !== of),
     }

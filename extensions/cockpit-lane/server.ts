@@ -342,13 +342,11 @@ async function runningOutside(host: ExtensionHost, place: string) {
 }
 
 function resumed(lane: ServerLane, running: ServerLane[]) {
-  const session = lane.ended ? endedId(lane.ended) : (lane.claudeSession ?? lane.thread)
-  if (!session) return false
   return running.some(
     (other) =>
       other.host === lane.host &&
       other.lead === lane.lead &&
-      (other.claudeSession ?? other.thread) === session,
+      (other.claudeSession ?? other.thread) === endedId(lane.ended!),
   )
 }
 
@@ -1243,19 +1241,6 @@ export function laneActions(sources: Sources) {
   })
 
   const chatsAsked = askedReader(sources.now)
-  const askers = new Map<string, ServerLane[]>()
-  async function endedAskers(host: ExtensionHost, place: string, lanes: ServerLane[]) {
-    const ended = (askers.get(place) ?? [])
-      .map(
-        (lane) => lanes.find(({ id }) => id === lane.id) ?? { ...lane, state: 'offline' as const },
-      )
-      .filter(({ state }) => state === 'offline')
-    if (!ended.length) return []
-    const running = [...lanes.filter(isRunning), ...(await runningOutside(host, place))]
-    return ended.filter(
-      (lane) => !running.some((other) => other.id === lane.id) && !resumed(lane, running),
-    )
-  }
   async function askedInChats(host: ExtensionHost, place: string) {
     const { lanes, hosts } = await host.need(CockpitApi).lanes(place)
     const unread: { laneId: string; reason: string }[] = []
@@ -1263,22 +1248,20 @@ export function laneActions(sources: Sources) {
       const reason = `Chats on ${lane.host} cannot be read, so a question asked there may be missing.`
       if (!unread.some((item) => item.reason === reason)) unread.push({ laneId: lane.id, reason })
     }
-    const freshnessOf = (lane: ServerLane) =>
-      hosts.find((item) => item.host === lane.host)?.freshness
-    const lastWords = (lane: ServerLane) => () =>
-      lastSaid(() => terminalChat({ host }, place, { lane, hostFreshness: freshnessOf(lane) }))
-    const listed = (
+    const resting = (
       await Promise.all(
         lanes.map(async (lane): Promise<(Resting & { lane: ServerLane })[]> => {
           const isTerminal = lane.lead === 'claude' || lane.lead === 'codex'
           const id = `${place} ${lane.id}`
           if (isTerminal && lane.state === 'idle' && !lane.ended && !lane.questions) {
-            const hostFreshness = freshnessOf(lane)
+            const hostFreshness = hosts.find((item) => item.host === lane.host)?.freshness
             if (hostFreshness && hostFreshness.state !== 'fresh') {
               isMissing(lane)
               return [{ lane, id, of: String(lane.lastActivity) }]
             }
-            return [{ lane, id, of: String(lane.lastActivity), read: lastWords(lane) }]
+            const read = () =>
+              lastSaid(() => terminalChat({ host }, place, { lane, hostFreshness }))
+            return [{ lane, id, of: String(lane.lastActivity), read }]
           }
           if (isTerminal && lane.state === 'unknown') return [{ lane, id }]
           if (lane.lead !== 'ultimate') return []
@@ -1306,19 +1289,11 @@ export function laneActions(sources: Sources) {
         }),
       )
     ).flat()
-    const ended = (await endedAskers(host, place, lanes)).map((lane) => ({
-      lane,
-      id: `${place} ${lane.id}`,
-      of: 'ended',
-      isEnded: true as const,
-      ...(freshnessOf(lane)?.state === 'fresh' ? { read: lastWords(lane) } : {}),
-    }))
-    const resting: (Resting & { lane: ServerLane })[] = [...listed, ...ended]
     const { saidIn, checking } = chatsAsked(place, resting)
     const found = resting.flatMap((item): ChatQuestion[] => {
       const { lane } = item
       const { chat, isUnread } = saidIn(item) ?? {}
-      if (item.read && isUnread && !item.isEnded) isMissing(lane)
+      if (item.read && isUnread) isMissing(lane)
       return chat?.state === 'asked' && lane.lead
         ? [
             {
@@ -1329,18 +1304,11 @@ export function laneActions(sources: Sources) {
               at: chat.at,
               since: chat.since,
               text: chat.text,
-              ...(!item.isEnded && (!item.read || isUnread) ? { isOld: true as const } : {}),
+              ...(!item.read || isUnread ? { isOld: true as const } : {}),
             },
           ]
         : []
     })
-    const asked = resting.filter(({ lane }) =>
-      found.some(({ laneId, lead }) => laneId === lane.id && lead !== 'ultimate'),
-    )
-    askers.set(
-      place,
-      asked.map(({ lane }) => lane),
-    )
     return { asked: found, unread, ...(checking ? { checking: true as const } : {}) }
   }
 

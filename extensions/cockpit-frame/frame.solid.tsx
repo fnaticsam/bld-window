@@ -56,6 +56,7 @@ import { readDocsAhead } from '../cockpit-design/ui.solid.tsx'
 import { SessionAction, WorkAction } from '../cockpit-lane/refs.ts'
 import { LaneCloser, openWork, ultimateLaneState } from '../cockpit-lane/ui.solid.tsx'
 import { FleetAction, IconsAction, LandedAction, PanelAction } from '../cockpit-system/refs.ts'
+import { chatNamed } from '../../lib/chat-lane.shared.ts'
 import { isQuiet, lastWaited, notClosed, waitOf, waitsForOwner, workingNow } from './lanes.web.ts'
 import { hasMenu, Menu, useKeyboardUp } from './menu.solid.tsx'
 import { itemOf } from './pages.web.ts'
@@ -382,7 +383,11 @@ function Window(props: {
   })
   const icons = useAction(IconsAction, null, shownInline)
   const chat = useExternal(openChat.get, openChat.subscribe)
-  const saidIn = (lane: Lane) => asks.data()?.said.some(({ laneId }) => laneId === lane.id)
+  const isOf =
+    ({ id, place: of }: Pick<Lane, 'id' | 'place'>) =>
+    (item: { laneId?: string; place: string | null }) =>
+      item.laneId === id && item.place === of
+  const saidIn = (lane: Lane) => asks.data()?.said.some(isOf(lane))
   const known = (lane: Lane) =>
     lane.lead === 'ultimate'
       ? ultimateLaneState(workIn(lane.place))
@@ -392,12 +397,11 @@ function Window(props: {
           chat(),
         )
   const unanswered = () => asks.data()?.asks.filter(({ qid }) => !wasSent(qid))
-  const asksToGoOn = (lane: Lane) =>
-    unanswered()?.some(({ laneId, permission }) => permission && laneId === lane.id)
+  const asksToGoOn = (lane: Lane) => unanswered()?.some((ask) => ask.permission && isOf(lane)(ask))
   const stateOf = (lane: Lane): LaneState => {
     if (asksToGoOn(lane)) return 'asks'
     const state = known(lane)
-    return state === 'idle' && saidIn(lane) ? 'needs a reply' : state
+    return (state === 'idle' || state === 'ended') && saidIn(lane) ? 'needs a reply' : state
   }
   const open = createMemo(() => unanswered()?.filter((ask) => ask.delivery !== 'pending'))
   const asksOld = useOldSince(asks.kept)
@@ -434,9 +438,15 @@ function Window(props: {
     const hadAsked = lane.lead === 'ultimate' && !!openWork(workIn(lane.place))?.asks.length
     return lastWaited(lane, stateOf(lane), hadAsked, asks.data())
   }
-  const asksOf = (lane: string) => open()?.filter((ask) => ask.laneId === lane).length ?? 0
-  const countOf = (lane: string) =>
-    asksOf(lane) + (asks.data()?.said.filter(({ laneId }) => laneId === lane).length ?? 0)
+  const placeIn = (lane: string) => {
+    const id = chatNamed(lane)?.lane ?? lane
+    const shown = inView()?.find((item) => item.id === id)
+    return shown ? shown.place : place().id
+  }
+  const asksOf = (id: string, of = placeIn(id)) =>
+    open()?.filter(isOf({ id, place: of })).length ?? 0
+  const countOf = (id: string, of = placeIn(id)) =>
+    asksOf(id, of) + (asks.data()?.said.filter(isOf({ id, place: of })).length ?? 0)
   const visible = usePageVisible()
   createEffect(
     () => {
@@ -494,7 +504,7 @@ function Window(props: {
     const lead = main()
     const first = lead && 'lane' in lead ? lead.lane : undefined
     const on = shown.page === 'agent' && !shown.worker ? (shown.lane ?? first) : undefined
-    return (questions() ?? 0) - (on ? countOf(on) : 0)
+    return (questions() ?? 0) - (on ? countOf(on, place().id) : 0)
   })
   createEffect(besides, waitsElsewhere.set)
   const likelyNext = createMemo(

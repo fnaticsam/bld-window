@@ -39,7 +39,7 @@ export type Question = {
  * of the user, and is the revision `FinishTodoAction` ticks it with, or null when only its own chat may close it. `move` makes it a card
  * the cockpit raised itself: the lane cannot follow an account switch without the user, and `questions` only holds its title.
  * `hiddenBytes` is how much longer its questions and options can be in an answer than shown, because secrets in them are hidden.
- * `offSince` is when its computer was last seen (ms), set while that computer does not answer.
+ * `offSince` is when its computer was last seen (ms), set while that computer does not answer, and `readAt` when a question that is only the last one seen was last read.
  */
 export type Ask = {
   qid: string
@@ -54,6 +54,7 @@ export type Ask = {
   at: number
   delivery: 'ready' | 'pending' | 'terminal' | 'chat'
   offSince?: number
+  readAt?: number
   why?: string
   app?: {
     origin?: string

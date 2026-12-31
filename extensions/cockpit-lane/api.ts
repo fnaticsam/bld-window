@@ -12,9 +12,9 @@ export const requires = ['cockpit', 'cockpit-confirm', 'cockpit-messages', 'diff
 export const wants = ['cockpit-system']
 
 /** A lane that waits for the user: its question, its permission dialog, or a sentence on why that is not known, with its session in the Claude app.
- * `kept` says why the question is only the last one seen, and `cannotRead` names the computer when a question there may still be open. */
+ * `kept` says why the question is only the last one seen, `readAt` when that was (ms), and `cannotRead` names the computer when a question there may still be open. */
 export type Waiting = { laneId: string } & (
-  | { asking: TerminalAsk; kept?: string }
+  | { asking: TerminalAsk; kept?: string; readAt?: number }
   | { permission: Permission; lane: string; host: string }
   | { reason: string; link?: string; cannotRead?: string }
 )

@@ -63,7 +63,8 @@ export function waitOf(lane: Lane, now: number, open: Ask[] = [], read?: Asked):
   const isIts = (of: Partial<Ask>) => of.laneId === lane.id && of.place === lane.place
   const missing = read?.unread.find(isIts)
   const its = open.filter(isIts)
-  const isKept = ({ delivery, offSince }: Ask) => delivery === 'terminal' && isLate(offSince)
+  const isKept = ({ delivery, offSince, readAt }: Ask) =>
+    delivery === 'terminal' && isLate(offSince ?? readAt)
   const asks = isOld || missing?.readAt ? [] : its.filter((ask) => !isKept(ask))
   const said = isOld ? undefined : read.said.find(isIts)
   const asksPermission = (some: Ask[]) => some.some(({ permission }) => permission)

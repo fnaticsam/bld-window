@@ -19,6 +19,7 @@ export type Target = {
   ended?: string
   session?: string
   pid?: number
+  tmux?: { socket: string; session: string } | null
 }
 export type Missing = { state: 'unavailable'; reason: string; noSession?: true; noAnswer?: true }
 export type Read = {
@@ -78,12 +79,12 @@ const mostAncestors = 30
 async function runsIn(
   { processes, panes = livePanes }: Places,
   pid: number,
-  { socket, session, pane }: { socket: string; session: string; pane: string },
+  { socket, session, pane }: { socket: string; session: string; pane?: string },
 ) {
   const roots = new Set(
     (await panes(socket)).split('\n').flatMap((line) => {
       const [, id, root, name] = /^(%\d+) (\d+) (.+)$/.exec(line) ?? []
-      return id === pane && name === session ? [Number(root)] : []
+      return (pane === undefined || id === pane) && name === session ? [Number(root)] : []
     }),
   )
   let current: number | undefined = pid
@@ -113,8 +114,20 @@ async function claudeFolders(home: string, name: 'sessions' | 'projects') {
   return [...new Set(real.filter((folder) => folder !== undefined))]
 }
 
-async function claudeSessions({ host, lane, session: known, pid: named }: Target, places: Places) {
+async function claudeSessions(
+  { host, lane, session: known, pid: named, tmux }: Target,
+  places: Places,
+) {
   const { home, processes } = places
+  const isInNamedTmux = async (pid: number) => {
+    if (!tmux) return true
+    const socket = await processes.tmuxSocket(pid)
+    return (
+      socket !== undefined &&
+      basename(socket) === tmux.socket &&
+      (await runsIn(places, pid, { socket, session: tmux.session }))
+    )
+  }
   const folders = await claudeFolders(home, 'sessions')
   const files = await Promise.all(
     folders.map(async (folder) =>
@@ -141,7 +154,8 @@ async function claudeSessions({ host, lane, session: known, pid: named }: Target
           (await runsIn(places, pid, { socket, session, pane })))
       const isNamed = sessionId === known
       const isExact = isNamed && pid === named
-      return isExact || inLane || (isNamed && named === undefined && !record.tmux)
+      const isOnlyNamed = isNamed && named === undefined && !record.tmux
+      return isExact || inLane || (isOnlyNamed && (await isInNamedTmux(pid)))
         ? {
             sessionId,
             identity: `${sessionId}:${pid}:${started}`,

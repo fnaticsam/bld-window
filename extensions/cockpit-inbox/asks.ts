@@ -99,6 +99,7 @@ const withoutSecrets = (ask: Ask): Ask => ({
 })
 
 const ownsMailbox = (lane: ServerLane, ask: LedgerAsk, place: PlaceSetting) => {
+  if (ask.askedBy !== undefined) return lane.id === ask.askedBy
   if (lane.host !== ask.host) return false
   if (lane.id === `ultimate:${place.id}`)
     return ask.lane === `ultimate-${place.id}` && place.lanes.includes(ask.lane)
@@ -109,16 +110,18 @@ const ownsMailbox = (lane: ServerLane, ask: LedgerAsk, place: PlaceSetting) => {
   )
 }
 
+const isOver = ({ state }: ServerLane) => state === 'offline'
+
 export function placed(
-  { tmux, ...ask }: LedgerAsk,
+  { tmux, askedBy, ...ask }: LedgerAsk,
   places: { place: PlaceSetting; lanes: ServerLane[] }[],
 ): Ask {
   const matches = new Map(
-    places.flatMap(({ place, lanes }) =>
-      lanes
-        .filter((lane) => ownsMailbox(lane, { ...ask, tmux }, place))
-        .map((lane) => [lane.id, { place, lead: lane.lead, label: lane.label }] as const),
-    ),
+    places
+      .flatMap(({ place, lanes }) => lanes.map((lane) => ({ place, lane })))
+      .filter(({ place, lane }) => ownsMailbox(lane, { ...ask, tmux, askedBy }, place))
+      .toSorted((a, b) => Number(isOver(b.lane)) - Number(isOver(a.lane)))
+      .map(({ place, lane: { id, lead, label } }) => [id, { place, lead, label }] as const),
   )
   const leads = new Set([...matches.values()].map(({ lead }) => lead))
   const lead = leads.size === 1 ? [...leads][0] : null
@@ -229,7 +232,11 @@ export function withTerminals(asks: Ask[], waiting: Terminals, strays: Stray[] =
           qid,
           known
             ? { ...known, questions: withSent(known.questions, pictures) }
-            : { ...askInTerminal(lane.asking, place, lane.laneId), project: title },
+            : {
+                ...askInTerminal(lane.asking, place, lane.laneId),
+                project: title,
+                ...(lane.kept ? { readAt: lane.readAt } : {}),
+              },
         )
       }
   return {

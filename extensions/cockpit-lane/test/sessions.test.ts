@@ -144,6 +144,8 @@ it('opens the session the feed names whatever its lane is called, and only while
   await box.session(11, { sessionId: otherId })
   const open = async (session: string) => await box.open(target('l-any', { session }), range)
   expect(await open(sessionId)).toMatchObject({ state: 'read', identity: `${sessionId}:10:100` })
+  const left = { session: sessionId, tmux: { socket: 'lanes', session: 'garden' } }
+  expect(await box.open(target('l-any', left), range)).toMatchObject({ state: 'unavailable' })
   await box.session(11)
   expect(await open(sessionId)).toMatchObject({ state: 'unavailable' })
   const terminal = laneId('box', '', 'terminal-11')

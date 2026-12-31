@@ -47,6 +47,8 @@ const sentAs = ({ thread }: { thread?: number }): Receipt => ({
   ...(thread === undefined ? {} : { thread }),
 })
 
+type Known = { of: string; outcome: Outcome; thread?: number }
+type Deliver = (claimNow: () => Promise<Receipt | undefined>) => Promise<Receipt>
 type Message = { lane: string; session: string; text: string }
 const nameOf = ({ lane, session, text }: Message) =>
   createHash('sha256')
@@ -88,19 +90,37 @@ export function sender(harness: () => Harness) {
         )
     }, BACKGROUND_CONTEXT)
 
+  const kept = async (key: string): Promise<Known | undefined> => {
+    const doc = await harness().snapshot(SendsDoc, ROOT_CONVERSATION_ID, BACKGROUND_CONTEXT)
+    return doc?.keys.find((item) => item.key === key)
+  }
+
   async function sendOnce(
     key: string,
     of: string,
-    deliver: () => Promise<Receipt>,
+    deliver: Deliver,
     again?: () => Promise<Receipt>,
+    claimsItself = false,
   ): Promise<Receipt> {
-    const known = await claim(key, 'unknown', of, undefined, again && true)
-    if (known?.outcome === 'void') return neverLeft
-    if (known && known.of !== of) return usedForAnother
-    if (known?.outcome === 'sent') return sentAs(known)
-    if (known && !again) return unconfirmed
-    const result = await (known && again ? again() : deliver())
-    await settle(key, result)
+    const claimNow = () => claim(key, 'unknown', of, undefined, again && true)
+    const before = (known: Known | null | undefined) => {
+      if (known?.outcome === 'void') return neverLeft
+      if (known && known.of !== of) return usedForAnother
+      if (known?.outcome === 'sent') return sentAs(known)
+      return known && !again ? unconfirmed : undefined
+    }
+    const known = await (claimsItself ? kept(key) : claimNow())
+    const settled = before(known)
+    if (settled) return settled
+    let isClaimed = !claimsItself
+    const result = await (known && again
+      ? again()
+      : deliver(async () => {
+          const taken = before(await claimNow())
+          isClaimed = !taken
+          return taken
+        }))
+    if (isClaimed) await settle(key, result)
     return result
   }
 
@@ -136,13 +156,14 @@ export function sender(harness: () => Harness) {
     async send(
       key: string,
       message: Message,
-      deliver: () => Promise<Receipt>,
+      deliver: Deliver,
       again?: () => Promise<Receipt>,
+      claimsItself?: boolean,
     ) {
       const of = nameOf(message)
       const same = running.get(key)
       if (same) return same.of === of ? await same.receipt : usedForAnother
-      const receipt = sendOnce(key, of, deliver, again)
+      const receipt = sendOnce(key, of, deliver, again, claimsItself)
       running.set(key, { of, receipt })
       try {
         return await receipt

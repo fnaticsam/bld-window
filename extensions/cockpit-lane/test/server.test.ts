@@ -12,6 +12,7 @@ import type { ActionContext } from '../../../server/actions.ts'
 import type { ProjectInfo } from '../../../server/project.ts'
 import { context } from '../../../server/harness.ts'
 import { createTestExtensionHost, removeTemps, temp, until } from '../../../test/helpers.ts'
+import { CockpitApi } from '../../cockpit/api.ts'
 import type { CockpitService, ServerLane } from '../../cockpit/api.ts'
 import type { Freshness } from '../../cockpit/refs.ts'
 import { lane } from '../../cockpit/test/fixtures.ts'
@@ -335,6 +336,17 @@ it('opens the main chat, and sends a message once however often it is asked', as
   expect(submitted).toEqual(['Water it'])
   expect(admitted).toEqual(['read', 'write', 'write', 'write', 'write'])
   expect([...paths]).toEqual(['/api/conversations/42/history', '/api/conversations/42/submit'])
+})
+
+it('sends a message again when the first try failed before it left', async () => {
+  const { ctx, opened, send, submitted } = await garden()
+  const { session } = await opened()
+  const stopped = new Error('It stopped here.')
+  vi.spyOn(ctx.host.need(CockpitApi), 'lanes').mockRejectedValueOnce(stopped)
+  await expect(send(session)).rejects.toThrow(stopped)
+  await Promise.all([send(session), send(session)])
+  expect(await send(session)).toEqual({ state: 'sent' })
+  expect(submitted).toEqual(['Water it'])
 })
 
 it('shows and sends nothing when the project does not name one @ultimate chat', async () => {
@@ -1231,12 +1243,18 @@ it('keeps the question of a silent computer until a fresh reading shows it answe
 })
 
 it('says beside a request that the chat of its lane cannot be read', async () => {
-  const { behaviour, waiting } = await terminalOnLaptop()
+  const { behaviour, ctx, feed, waiting } = await terminalOnLaptop()
   behaviour.far = undefined
   const about = { session: key, lane: 'l-2', host: 'laptop' }
   const helper = { ...about, id: '01P', revision: 'a1', fields: [] }
   command.answers.cards = { prompts: [], permissions: [helper] }
   expect(await waiting()).toMatchObject([{ permission: { id: '01P' } }, { cannotRead: 'laptop' }])
+  const cockpit = ctx.host.need(CockpitApi)
+  vi.spyOn(cockpit, 'places').mockResolvedValue([{ id: 'garden' }, { id: 'orchard' }] as never)
+  const over = [{ ...feed.lanes.at(-1)!, state: 'offline' as const }]
+  const here = { ...(await cockpit.lanes('garden')), lanes: over }
+  vi.spyOn(cockpit, 'lanes').mockResolvedValueOnce(here)
+  expect(await waiting()).toEqual([])
 })
 
 it('keeps no question of a lane on this computer, whose chat can still be read', async () => {
@@ -1574,6 +1592,11 @@ it('remembers that a lane asked while its computer or chat gives no answer', asy
   feed.freshness = { state: 'fresh', at: 2 }
   behaviour.far = undefined
   await becomes('l-2 old')
+  feed.lanes[0] = { ...idle, state: 'offline', lastActivity: 9 }
+  await becomes('l-2')
+  const [ended] = feed.lanes.splice(0, 1)
+  await becomes('l-2')
+  feed.lanes.unshift(ended)
   behaviour.far = says('It is watered.')
   await becomes('')
 })

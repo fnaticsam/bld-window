@@ -48,10 +48,10 @@ def tmux():
     return 'tmux'
 
 
-def runs_in(table, pid, socket, session, pane):
+def runs_in(table, pid, socket, session, pane=None):
     found = run(tmux(), '-L', socket, 'list-panes', '-a', '-F', '#{pane_id} #{pane_pid} #{session_name}')
     roots = {int(r[1]) for r in (line.split(' ', 2) for line in found.splitlines())
-             if len(r) == 3 and r[0] == pane and r[2] == session}
+             if len(r) == 3 and pane in (None, r[0]) and r[2] == session}
     for _ in range(30):
         if pid in roots:
             return True
@@ -78,9 +78,14 @@ def claude_folders(name):
     return sorted({os.path.realpath(f) for f in folders if os.path.isdir(f)})
 
 
+def in_named_tmux(table, pid):
+    named = ask.get('tmux')
+    return not named or runs_in(table, pid, named['socket'], named['session'])
+
+
 def live():
-    table, named, of_lane, by_id = processes(), {}, {}, {}
-    known = ask.get('session')
+    table, exact, named, of_lane, by_id = processes(), {}, {}, {}, {}
+    known, pid = ask.get('session'), ask.get('pid')
     for path in [p for f in claude_folders('sessions') for p in glob.glob(os.path.join(glob.escape(f), '*.json'))]:
         try:
             with open(path) as f:
@@ -92,11 +97,13 @@ def live():
                 and alive(table, record):
             identity = '%s:%d:%s' % (record['sessionId'], record['pid'], record['procStart'])
             is_named = record['sessionId'] == known
+            is_exact = is_named and record['pid'] == pid
             if in_lane(table, record):
-                (named if is_named else of_lane)[identity] = record
-            elif is_named and not record.get('tmux'):
+                (exact if is_exact else named if is_named else of_lane)[identity] = record
+            elif is_exact or (is_named and pid is None and not record.get('tmux')
+                              and in_named_tmux(table, record['pid'])):
                 by_id[identity] = record
-    found = named or of_lane or by_id
+    found = exact or named or of_lane or by_id
     if len(found) != 1:
         answer(state='several' if found else 'none')
     [(identity, record)] = found.items()

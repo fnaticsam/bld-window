@@ -7,12 +7,12 @@ import { onlyOursToChange, UnsafeCommand } from '../../lib/own-command.ts'
 import { helpCommands } from '../../lib/help-commands.ts'
 import { hideSecrets } from '../../lib/hide-secrets.shared.ts'
 import { isHere } from '../../lib/is-here.ts'
-import { otherLook, otherPlace, ownerOf, placeOf } from '../../lib/place-of.shared.ts'
+import { otherLook, otherPlace, placeOf } from '../../lib/place-of.shared.ts'
 import type { PlaceSetting, ServerLane } from './api.ts'
 import type { Deaf, Freshness, Lane, LeadKind, PullRequest, Silence, Worker } from './refs.ts'
 
 type Private = Pick<ServerLane, 'tmux' | 'thread' | 'claudeSession' | 'claudeLink' | 'pid'>
-type FeedLane = Omit<ServerLane, 'place'> & { project: string | null }
+type FeedLane = Omit<ServerLane, 'place'> & { project: string | null; repo?: string }
 export type Feed = { hosts: { host: string; freshness: Freshness }[]; lanes: FeedLane[] }
 
 const SHARED_FOR = 15_000
@@ -207,6 +207,7 @@ export function parseFeed(output: string, now: number, confirmed = new Map<strin
       id,
       host,
       project: text(row.project),
+      ...(typeof row.repo === 'string' && row.repo ? { repo: row.repo } : {}),
       name: required(text(row.name), 'lane name'),
       lead: pick(leads, row.agent) ?? null,
       state: pick(laneStates, row.state) ?? 'unknown',
@@ -345,9 +346,15 @@ export function feedOf(command = join(homedir(), '.local/bin/fleet-lanes'), chec
 
 export const strayLanes: PlaceSetting = { ...otherLook, lanes: [], prototypes: [] }
 
+const homeOf = (places: PlaceSetting[], { project, repo }: FeedLane) =>
+  placeOf(
+    places.filter((place) => repo && place.repo === repo),
+    project,
+  ) ?? placeOf(places, project)
+
 export function withOther(places: PlaceSetting[], { lanes }: Feed): PlaceSetting[] {
   const isKnown = places.some(({ id }) => id === otherPlace)
-  if (isKnown || lanes.every(({ project }) => placeOf(places, project))) return places
+  if (isKnown || lanes.every((lane) => homeOf(places, lane))) return places
   return [...places, strayLanes]
 }
 
@@ -383,8 +390,8 @@ export async function lanesOf(
     lanes: [
       ...(ultimate === undefined ? [] : [ultimateLane(place, ultimate)]),
       ...feed.lanes
-        .filter((lane) => ownerOf(places, lane.project)?.id === place.id)
-        .map(({ project: _project, ...lane }) => ({ ...lane, place: place.id })),
+        .filter((lane) => (homeOf(places, lane)?.id ?? otherPlace) === place.id)
+        .map(({ project: _project, repo: _repo, ...lane }) => ({ ...lane, place: place.id })),
     ],
   }
 }

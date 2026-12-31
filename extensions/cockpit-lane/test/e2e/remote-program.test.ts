@@ -63,6 +63,8 @@ it('finds the live session of a lane on its machine, and refuses one whose proce
   expect(await ask(procStart, { lane: 'l-any', session: sessionId })).toMatchObject({
     state: 'read',
   })
+  const left = { lane: 'l-any', session: sessionId, tmux: { socket: 'lanes', session: 'garden' } }
+  expect(await ask(procStart, left)).toEqual({ state: 'none' })
   const elsewhere = '99999999-2222-4333-8444-555555555555'
   const second = spawn('sleep', ['60'], { stdio: 'ignore' })
   const secondStat = await readFile(`/proc/${second.pid}/stat`, 'utf8')

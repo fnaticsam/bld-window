@@ -419,3 +419,12 @@ it('says what a lane last said: its recap, a newer answer, or that its allowance
   expect(line(first, recap, answer(3, 'Watered.'))?.text).toBe('Watered.')
   expect(line(first, recap, answer(3, 'You are out', limit))?.out).toEqual({ until: 60_000 })
 })
+
+it('says in its place that a record is too large', async () => {
+  const bytes = Buffer.from(`${'x'.repeat(8 * 1024 * 1024 - 1)}\n`)
+  const slice = { size: 2 * bytes.length, start: bytes.length, bytes }
+  const read = async () => ({ state: 'read' as const, identity: 'i', busy: undefined, slice })
+  expect(await readPage('codex', read, {})).toMatchObject({
+    page: { entries: [{ data: { label: 'It is too large to show here.' } }] },
+  })
+})

@@ -669,12 +669,11 @@ export function laneActions(sources: Sources) {
       lead,
       thread: lane.thread ?? (lane.lead === 'codex' ? lane.ended : null),
       worker,
-      ...(lead === 'claude' ? { ended, session: lane.claudeSession } : {}),
+      ...(lead === 'claude'
+        ? { ended, session: lane.claudeSession, pid: lane.pid, tmux: lane.tmux }
+        : {}),
     }
-    const local = localSessions({ home: host.userHome, processes: sources.processes() })({
-      ...target,
-      pid: lane.pid,
-    })
+    const local = localSessions({ home: host.userHome, processes: sources.processes() })(target)
     const here = isHere(lane.host, sources.hostname())
     const read = async (range: Range) =>
       here
@@ -973,7 +972,10 @@ export function laneActions(sources: Sources) {
     return known ?? ((await sends.refuseIfNeverUsed(key, age)) ? neverLeft : notKnown)
   }
 
-  const lastAsked = new Map<string, { place: string; asking: TerminalAsk; listed?: string }>()
+  const lastAsked = new Map<
+    string,
+    { place: string; asking: TerminalAsk; listed?: string; readAt: number }
+  >()
   async function questionOf(
     host: ExtensionHost,
     place: string,
@@ -998,7 +1000,7 @@ export function laneActions(sources: Sources) {
       known?.asking.qid.startsWith(`${lane.host}:${lane.claudeSession}:`)
     const lastSeen = (reason: string): Waiting =>
       known && isOfSession && !isOwn
-        ? { laneId: lane.id, asking: known.asking, kept: why(reason) }
+        ? { laneId: lane.id, asking: known.asking, kept: why(reason), readAt: known.readAt }
         : unread(reason)
     if (hostFreshness && hostFreshness.state !== 'fresh') return lastSeen(hostFreshness.reason)
     try {
@@ -1007,7 +1009,9 @@ export function laneActions(sources: Sources) {
       lastAsked.delete(lane.id)
       if (chat.state === 'unavailable') return unread(chat.reason)
       if (chat.asking) {
-        lastAsked.set(lane.id, { place, asking: chat.asking, listed: lane.claudeSession })
+        const { asking, freshness } = chat
+        const readAt = freshness.state === 'stale' ? freshness.at : sources.now()
+        lastAsked.set(lane.id, { place, asking, listed: lane.claudeSession, readAt })
         return { laneId: lane.id, asking: chat.asking }
       }
       if (chat.freshness.state !== 'fresh') return unread(chat.freshness.reason)
@@ -1030,12 +1034,23 @@ export function laneActions(sources: Sources) {
     }
   }
 
+  const isRunning = ({ state }: ServerLane) => state !== 'offline'
+  async function runningOutside(host: ExtensionHost, place: string) {
+    const cockpit = host.need(CockpitApi)
+    const others = (await cockpit.places()).filter(({ id }) => id !== place)
+    const read = await Promise.all(others.map(({ id }) => cockpit.lanes(id)))
+    return read.flatMap(({ lanes }) => lanes.filter(isRunning))
+  }
+
   async function waiting(host: ExtensionHost, place: string) {
     const { lanes, hosts } = await host.need(CockpitApi).lanes(place)
     for (const [id, last] of lastAsked)
       if (last.place === place && !lanes.some((lane) => lane.id === id)) lastAsked.delete(id)
     const terminal = await terminalsOf(host).catch(overshadowed)
     const permissions = (await terminal?.permissions()) ?? []
+    const over = lanes.filter((lane) => !isRunning(lane))
+    const mayHaveMoved = over.some(({ id }) => permissions.some((item) => item.lane === id))
+    const outside = mayHaveMoved ? await runningOutside(host, place) : []
     const found = await Promise.all(
       lanes.map(async (lane): Promise<(Waiting | undefined)[]> => {
         const asRequest = ({ shown }: (typeof permissions)[number]) => ({
@@ -1044,6 +1059,7 @@ export function laneActions(sources: Sources) {
           host: lane.host,
           permission: shown,
         })
+        if (!isRunning(lane) && outside.some(({ id }) => id === lane.id)) return []
         const named = permissions.filter((item) => item.lane === lane.id).map(asRequest)
         const withoutWords = permissions
           .filter((item) => !item.lane && isRequestOf(item, lane))
@@ -1209,6 +1225,24 @@ export function laneActions(sources: Sources) {
   })
 
   const chatsAsked = askedReader(sources.now)
+  const askers = new Map<string, ServerLane[]>()
+  async function endedAskers(host: ExtensionHost, place: string, lanes: ServerLane[]) {
+    const ended = (askers.get(place) ?? [])
+      .map(
+        (lane) => lanes.find(({ id }) => id === lane.id) ?? { ...lane, state: 'offline' as const },
+      )
+      .filter(({ state }) => state === 'offline')
+    if (!ended.length) return []
+    const running = [...lanes.filter(isRunning), ...(await runningOutside(host, place))]
+    const sessionOf = ({ claudeSession, thread }: ServerLane) => claudeSession ?? thread
+    return ended.filter(
+      (lane) =>
+        !running.some(
+          (other) =>
+            other.id === lane.id || (sessionOf(lane) && sessionOf(other) === sessionOf(lane)),
+        ),
+    )
+  }
   async function askedInChats(host: ExtensionHost, place: string) {
     const { lanes, hosts } = await host.need(CockpitApi).lanes(place)
     const unread: { laneId: string; reason: string }[] = []
@@ -1216,21 +1250,24 @@ export function laneActions(sources: Sources) {
       const reason = `Chats on ${lane.host} cannot be read, so a question asked there may be missing.`
       if (!unread.some((item) => item.reason === reason)) unread.push({ laneId: lane.id, reason })
     }
-    const resting = (
+    const freshnessOf = (lane: ServerLane) =>
+      hosts.find((item) => item.host === lane.host)?.freshness
+    const lastWords = (lane: ServerLane) => () =>
+      lastSaid(() => terminalChat({ host }, place, { lane, hostFreshness: freshnessOf(lane) }))
+    const listed = (
       await Promise.all(
         lanes.map(async (lane): Promise<(Resting & { lane: ServerLane })[]> => {
           const isTerminal = lane.lead === 'claude' || lane.lead === 'codex'
           const id = `${place} ${lane.id}`
           if (isTerminal && lane.state === 'idle' && !lane.ended && !lane.questions) {
-            const hostFreshness = hosts.find((item) => item.host === lane.host)?.freshness
+            const hostFreshness = freshnessOf(lane)
             if (hostFreshness && hostFreshness.state !== 'fresh') {
               isMissing(lane)
               return [{ lane, id, of: String(lane.lastActivity) }]
             }
-            const read = () =>
-              lastSaid(() => terminalChat({ host }, place, { lane, hostFreshness }))
-            return [{ lane, id, of: String(lane.lastActivity), read }]
+            return [{ lane, id, of: String(lane.lastActivity), read: lastWords(lane) }]
           }
+          if (isTerminal && lane.state === 'unknown') return [{ lane, id }]
           if (lane.lead !== 'ultimate') return []
           const lead = await placeLead({ host }, place)
           const main = lead.state === 'found' ? await sources.works.board(lead) : lead
@@ -1256,11 +1293,19 @@ export function laneActions(sources: Sources) {
         }),
       )
     ).flat()
+    const ended = (await endedAskers(host, place, lanes)).map((lane) => ({
+      lane,
+      id: `${place} ${lane.id}`,
+      of: 'ended',
+      isEnded: true as const,
+      ...(freshnessOf(lane)?.state === 'fresh' ? { read: lastWords(lane) } : {}),
+    }))
+    const resting: (Resting & { lane: ServerLane })[] = [...listed, ...ended]
     const { saidIn, checking } = chatsAsked(place, resting)
     const found = resting.flatMap((item): ChatQuestion[] => {
       const { lane } = item
       const { chat, isUnread } = saidIn(item) ?? {}
-      if (item.read && isUnread) isMissing(lane)
+      if (item.read && isUnread && !item.isEnded) isMissing(lane)
       return chat?.state === 'asked' && lane.lead
         ? [
             {
@@ -1271,11 +1316,18 @@ export function laneActions(sources: Sources) {
               at: chat.at,
               since: chat.since,
               text: chat.text,
-              ...(!item.read || isUnread ? { isOld: true as const } : {}),
+              ...(!item.isEnded && (!item.read || isUnread) ? { isOld: true as const } : {}),
             },
           ]
         : []
     })
+    const asked = resting.filter(({ lane }) =>
+      found.some(({ laneId, lead }) => laneId === lane.id && lead !== 'ultimate'),
+    )
+    askers.set(
+      place,
+      asked.map(({ lane }) => lane),
+    )
     return { asked: found, unread, ...(checking ? { checking: true as const } : {}) }
   }
 
@@ -1547,7 +1599,9 @@ export function laneActions(sources: Sources) {
         state: 'refused' as const,
         reason: messageOf(error),
       })
-      const deliver = async (): Promise<Receipt> => {
+      let isRepeated = true
+      const deliver = async (claimNow: () => Promise<Receipt | undefined>): Promise<Receipt> => {
+        isRepeated = false
         const asked = await findLane(ctx, named)
         if (asked.state === 'unavailable') return { state: 'refused', reason: asked.reason }
         const sending = await sendingOf(ctx, asked)
@@ -1582,11 +1636,13 @@ export function laneActions(sources: Sources) {
         } catch (error) {
           return { state: 'refused', reason: messageOf(error) }
         }
-        return await (thread ? startThread : submitToUltimate)(lead, whole)
+        return (await claimNow()) ?? (await (thread ? startThread : submitToUltimate)(lead, whole))
       }
       const lane = `${named.place}/${named.lane}`
       const inTerminal = !named.lane!.startsWith('ultimate:')
-      return await senderOf(ctx.host).send(
+      const byCommand = inTerminal || !!forwarded
+      const stateNow = async () => (await recorded(ctx.host, key)) ?? notKnown
+      const receipt = await senderOf(ctx.host).send(
         key,
         {
           lane,
@@ -1596,11 +1652,11 @@ export function laneActions(sources: Sources) {
               ? JSON.stringify([needs ?? forwarded ?? files, text, ...(thread ? ['thread'] : [])])
               : text,
         },
-        () => inTurn(lane, deliver),
-        inTerminal || forwarded
-          ? async () => (await recorded(ctx.host, key)) ?? notKnown
-          : undefined,
+        (claimNow) => inTurn(lane, () => deliver(claimNow)),
+        byCommand ? stateNow : undefined,
+        !byCommand,
       )
+      return isRepeated && byCommand && receipt.state === 'sent' ? await stateNow() : receipt
     }),
     answerPermission: implementAction(AnswerPermissionAction, async (args, ctx) => {
       await ctx.host.need(CockpitApi).admit(ctx, 'write')

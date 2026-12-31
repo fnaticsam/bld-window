@@ -3,6 +3,7 @@ import { mapCodex } from './codex.ts'
 import { linesOf } from './files.ts'
 import { answersIn, isMessage } from './messages.shared.ts'
 import { lineOf } from './line.ts'
+import { entryWriter } from './records.ts'
 import type { Range, Slice } from './files.ts'
 import type { Line, Mapped } from './records.ts'
 import type { RemoteRead } from './remote.ts'
@@ -14,12 +15,30 @@ const fewEntries = 20
 const fewestEntries = 5
 const mostEntries = 100
 
-function mapSlice(lead: 'claude' | 'codex', slice: Slice, assignment: string | undefined) {
+const tooLarge = 'It is too large to show here.'
+
+function withoutLines({ start, bytes }: Slice): Mapped {
+  const firstEnd = bytes.indexOf(10) + 1
+  const isTooLarge = firstEnd > 0 && firstEnd === bytes.length
+  const writer = entryWriter()
+  writer.at(start, {})
+  if (isTooLarge) writer.note(tooLarge)
+  return { entries: writer.entries, startsAt: isTooLarge ? start : start + firstEnd, skipped: 0 }
+}
+
+function mapSlice(
+  lead: 'claude' | 'codex',
+  slice: Slice,
+  { assignment, isLongest }: { assignment?: string; isLongest: boolean },
+) {
   const lines = linesOf(slice)
-  const cutStart = slice.start > 0
-  const mapped =
+  const isCut = slice.start > 0
+  if (isCut && isLongest && !lines.length) return { lines, mapped: withoutLines(slice) }
+  const map = (cutStart: boolean) =>
     lead === 'codex' ? mapCodex(lines, { assignment }) : mapClaude(lines, { cutStart, assignment })
-  return { lines, mapped }
+  const mapped = map(isCut)
+  const isAllLeftOut = isLongest && mapped.startsAt === undefined
+  return { lines, mapped: isAllLeftOut ? map(false) : mapped }
 }
 
 function lastPage(lines: Line[], mapped: Mapped, sliceStart: number) {
@@ -80,11 +99,12 @@ export async function readPage(
     const got = await read({ before, length })
     if (got.state !== 'read') return got
     const { slice } = got
-    const { lines, mapped } = mapSlice(lead, slice, assignment)
+    const isLongest = length >= longestRead
+    const { lines, mapped } = mapSlice(lead, slice, { assignment, isLongest })
     const found = mapped.entries.length
     const said = mapped.entries.findLast(isMessage)
     const hasEnough = found >= fewEntries || (found >= fewestEntries && length >= longRead)
-    if (slice.start === 0 || (hasEnough && (said || !growsToMessage)) || length >= longestRead)
+    if (slice.start === 0 || (hasEnough && (said || !growsToMessage)) || isLongest)
       return { ...got, page: lastPage(lines, mapped, slice.start), said }
   }
 }

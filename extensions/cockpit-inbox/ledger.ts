@@ -2,7 +2,10 @@ import { runDirectChild } from '../../lib/direct-child.ts'
 import { onlyThere } from '../../lib/only-there.shared.ts'
 import type { Answered, Ask, Option, Picture, Question } from './refs.ts'
 
-export type LedgerAsk = Omit<Ask, 'place' | 'laneId' | 'lead'> & { tmux: string | null }
+export type LedgerAsk = Omit<Ask, 'place' | 'laneId' | 'lead'> & {
+  tmux: string | null
+  askedBy?: string
+}
 
 export type Reading = { version: 2 | 3; asks: LedgerAsk[]; unreadable: (string | null)[] }
 
@@ -140,6 +143,7 @@ function askOf(value: unknown, version: 2 | 3): LedgerAsk {
     host: named[1],
     lane: named[2],
     tmux: card.tmux === null ? null : text(card.tmux),
+    ...(typeof card.lane_id === 'string' ? { askedBy: card.lane_id } : {}),
     at,
     ...(!answerable && typeof card.terminal_only === 'string'
       ? { why: onlyThere(card.terminal_only, named[1]) }

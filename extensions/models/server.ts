@@ -36,7 +36,7 @@ import type { LoginFlow, ProfileCode, SaveFamilies } from './refs.ts'
 import { DEFAULT_FAMILY } from '../../lib/families.shared.ts'
 import { familiesView, saveFamilies, setDefault } from './families.ts'
 import { checkLogin, fallback, loginChecks as newLoginChecks } from './fallback.ts'
-import { inProcess } from '../../lib/errors.shared.ts'
+import { inProcess, meansNone } from '../../lib/errors.shared.ts'
 import { debounce } from '../../lib/timers.shared.ts'
 import { checkpointEvery } from '../../shared/checkpoint.ts'
 
@@ -60,6 +60,7 @@ interface ProcessLocalLoginFlow {
 }
 const FINISHED_LOGIN_FLOW_LIMIT = 10
 const PAGE_GONE_MS = 15 * 60_000
+const SAVED_LOGIN_REFRESH_MS = 10_000
 
 function liveFlows(host: ExtensionHost) {
   return host.resource('models.login', () => {
@@ -237,9 +238,15 @@ export const actions = {
         })
       } catch (error) {
         if (!signal.aborted || !(error instanceof CredentialSynchronizationError)) throw error
-        await runtime.getAvailable().catch(() => {
+        const refreshed = await runtime
+          .refresh({
+            providers: [provider],
+            allowNetwork: false,
+            signal: AbortSignal.timeout(SAVED_LOGIN_REFRESH_MS),
+          })
+          .catch(meansNone)
+        if (!refreshed || refreshed.aborted || refreshed.errors.size)
           console.error('models: could not refresh availability after login')
-        })
       } finally {
         await release()
       }

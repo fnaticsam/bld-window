@@ -436,6 +436,8 @@ it.each([
   'speech/speak',
   'speech.speak',
   'claude-code.env.env',
+  'dictation/transcribe',
+  'dictation/segment',
 ])('keeps %s metadata-only, including searches of older calls', async (name) => {
   const file = join(await temp(), 'trace.sqlite')
   const trace = callTrace(file)

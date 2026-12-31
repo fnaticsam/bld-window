@@ -75,6 +75,8 @@ export const SegmentsState = defineDoc<Segments>({
 })
 export const docs = [SegmentsState]
 
+export const traceSealed = true
+
 const takes = (host: ExtensionHost) => join(host.home, 'dictation')
 const segmentFile = (host: ExtensionHost, take: string, file: string) =>
   join(takes(host), take, file)

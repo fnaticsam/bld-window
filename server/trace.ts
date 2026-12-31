@@ -71,6 +71,8 @@ const METADATA_ONLY = new Set([
   'conversations.subject',
   'conversations/summaries',
   'compact-transcript/narrate',
+  'dictation/transcribe',
+  'dictation/segment',
   'read-aloud/prepare',
   'read-aloud/speak',
   'sounds/say',

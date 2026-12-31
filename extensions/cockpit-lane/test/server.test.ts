@@ -1165,6 +1165,28 @@ it('keeps one entry of a silent computer, with the words it had', async () => {
   }
 })
 
+it('keeps a permission without a way to answer when reading requests fails', async () => {
+  const { root, ran } = await terminalOnLaptop()
+  let time = 3000
+  const scans = { prepared: () => undefined, refusal: () => undefined }
+  const terminal = terminalMessages(join(root, 'lane-message'), scans, () => time)
+  const card = { id: '01P', revision: 'a1', session: key, host: 'laptop', lane: 'l-2', fields: [] }
+  command.answers.cards = { prompts: [], permissions: [card] }
+  expect((await terminal.permissions())[0].shown.onlyThere).toBeUndefined()
+  command.answers.cards = {}
+  time += 61_000
+  const onlyThere = 'This takes no answer from here. Answer in its terminal on laptop.'
+  expect(await terminal.permissions()).toMatchObject([{ shown: { id: card.id, onlyThere } }])
+  const asked = { ...card, key: crypto.randomUUID(), answer: 'yes' as const }
+  expect(await terminal.answerPermission('owner', asked)).toEqual({
+    state: 'refused',
+    reason: `${onlyThere} Nothing was sent.`,
+  })
+  expect(ran('send')).toEqual([])
+  command.answers.cards = { prompts: [] }
+  expect(await terminal.permissions()).toEqual([])
+})
+
 it('gives an entry without words to no project only when every lane there has another session', async () => {
   const { root } = await terminalOnLaptop()
   const scans = { prepared: () => undefined, refusal: () => undefined }

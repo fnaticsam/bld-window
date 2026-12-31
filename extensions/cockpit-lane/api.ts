@@ -82,13 +82,15 @@ export type AnswerFiles = { files?: SentFile[][] }
 /** A question of a BLD instance the user answered at `at` (ms), with the answer; its pictures are left out. */
 export type AnsweredAsk = { ask: UltimateAsk; answer: UltimateAnswer; at: number }
 
-/** A question an idle lane ended its last message with. It is only words in a chat: nothing here can answer it. `isOld`: that chat cannot be read now. */
+/** A question an idle lane ended its last message with. It is only words in a chat: nothing here can answer it.
+ * `since` is when the turn began (ms), as far as the chat page shows. `isOld`: that chat cannot be read now. */
 export type ChatQuestion = {
   laneId: string
   lane: string
   host: string
   lead: LeadKind
   at: number
+  since: number
   text: string
   isOld?: true
 }

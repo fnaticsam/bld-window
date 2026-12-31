@@ -1,6 +1,7 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import { inProcess } from '../../lib/errors.shared.ts'
 import { hideSecrets } from '../../lib/hide-secrets.shared.ts'
+import { answersIn } from './messages.shared.ts'
 import { NoteEntry } from './refs.ts'
 import type { Freshness } from '../cockpit/refs.ts'
 
@@ -119,12 +120,15 @@ export function askedLast(entries: readonly EntryRecord[]) {
   return text === undefined ? undefined : { text, at: message.timestamp }
 }
 
-type Chat = { state: 'asked'; text: string; at: number } | { state: 'none' | 'unread' }
+type Chat =
+  | { state: 'asked'; text: string; at: number; since: number }
+  | { state: 'none' | 'unread' }
 type Opened =
   | {
       state: 'chat'
       busy: boolean
       entries: readonly EntryRecord[]
+      answers?: readonly number[]
       freshness: Freshness
       asking?: unknown
     }
@@ -134,8 +138,18 @@ export async function lastSaid(open: () => Promise<Opened>): Promise<Chat> {
   try {
     const chat = await open()
     if (chat.state === 'unavailable' || chat.freshness.state !== 'fresh') return { state: 'unread' }
-    const found = chat.busy || chat.asking ? undefined : askedLast(chat.entries)
-    return found ? { state: 'asked', ...found } : { state: 'none' }
+    const { entries } = chat
+    const found = chat.busy || chat.asking ? undefined : askedLast(entries)
+    if (!found) return { state: 'none' }
+    const first = entries.find(({ model }) => model?.length)?.model?.[0]?.timestamp
+    const users = entries
+      .filter(({ kind }) => kind === 'pi.user')
+      .map(({ model }) => model?.[0]?.timestamp)
+    const since = [first, ...users, ...(chat.answers ?? answersIn(entries))].reduce<number>(
+      (latest, at) => (at !== undefined && at < found.at && at > latest ? at : latest),
+      0,
+    )
+    return { state: 'asked', ...found, since }
   } catch (error) {
     console.warn(
       'Cockpit: the last message of an idle chat was not read:',

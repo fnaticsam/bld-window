@@ -164,6 +164,7 @@ type Chat = Pick<Session, 'entries' | 'busy' | 'before' | 'skipped' | 'freshness
   session: string
   identity?: string
   lastMessage?: Session['lastMessage']
+  answers?: readonly number[]
   failedAt?: number
   ranOut?: boolean
   about?: Session['about']
@@ -711,13 +712,12 @@ export function laneActions(sources: Sources) {
         ...unavailable(`Chats on ${lane.host} are not connected: ${got.reason}`),
         noAnswer: true as const,
       }
+    const { answers, line, entries, skipped, asking } = got.page
     if (worker === undefined && lane.ended === null) {
       await host.need(CockpitApi).seen(place, lane.id, got.identity)
-      const { answers, line } = got.page
       host.need(CockpitApi).answered(place, lane.id, got.identity, answers, line)
     }
     const session = sessionHash(asked, got.identity)
-    const { entries, skipped, asking } = got.page
     const isOpen = asking && worker === undefined && !ended && lane.state !== 'idle'
     const onlySteps = before === undefined && got.page.before && !entries.some(isMessage)
     const saidBefore =
@@ -768,8 +768,9 @@ export function laneActions(sources: Sources) {
       skipped,
       ...(said ? { lastMessage: said } : {}),
       before: got.page.before,
+      answers,
       failedAt: got.page.failedAt,
-      ranOut: got.page.line?.out !== undefined,
+      ranOut: line?.out !== undefined,
       freshness,
       busy:
         worker === undefined
@@ -1268,6 +1269,7 @@ export function laneActions(sources: Sources) {
               host: lane.host,
               lead: lane.lead,
               at: chat.at,
+              since: chat.since,
               text: chat.text,
               ...(!item.read || isUnread ? { isOld: true as const } : {}),
             },
@@ -1403,6 +1405,7 @@ export function laneActions(sources: Sources) {
         const {
           identity,
           sending: ownSending,
+          answers: _answers,
           failedAt: _failedAt,
           ranOut: _ranOut,
           running,

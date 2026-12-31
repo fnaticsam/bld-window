@@ -110,9 +110,12 @@ export function withUltimates(
   const keyOf = ({ place, laneId }: Pick<Ask, 'place' | 'laneId'>) => `${place} ${laneId}`
   const asking = new Set(asks.filter(({ todo }) => todo === undefined).map(keyOf))
   for (const ask of known.asks)
-    if (ask.laneId) lastCards.set(keyOf(ask), Math.max(ask.at, lastCards.get(keyOf(ask)) ?? 0))
-  const wasOnCard = (asked: Said) =>
-    Math.abs(asked.at - (lastCards.get(keyOf(asked)) ?? Number.NEGATIVE_INFINITY)) < sameTurnMs
+    if (ask.laneId && (!ask.permission || ask.permission.mayBeQuestion))
+      lastCards.set(keyOf(ask), Math.max(ask.at, lastCards.get(keyOf(ask)) ?? 0))
+  const wasOnCard = (asked: ChatQuestion & { place: string }) => {
+    const card = lastCards.get(keyOf(asked))
+    return card !== undefined && card > asked.since && Math.abs(asked.at - card) < sameTurnMs
+  }
   const inChats = reads
     .flatMap(({ place, chats }) => chats.asked.map((asked) => ({ ...asked, place })))
     .filter((asked) => !asking.has(keyOf(asked)) && !wasOnCard(asked))

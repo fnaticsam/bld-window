@@ -390,7 +390,12 @@ export function terminalMessages(
   }
 
   async function sweepOnce() {
-    sweeping ??= sweep().finally(() => (sweeping = undefined))
+    sweeping ??= sweep()
+      .catch((error: unknown) => {
+        for (const entry of permissions) entry.at = Number.NEGATIVE_INFINITY
+        throw error
+      })
+      .finally(() => (sweeping = undefined))
     await sweeping
   }
 
@@ -403,12 +408,17 @@ export function terminalMessages(
   const openPermissions = () =>
     permissions.flatMap(({ at, value }) => (now() - at < minute ? [value] : []))
 
+  const lastSeenOnlyThere = ({ host, shown }: OpenPermission) =>
+    unreachable.includes(host)
+      ? onlyThere('no_answer', host)
+      : (shown.onlyThere ?? onlyThere('', host))
+
   const lastSeenPermissions = () =>
     permissions.flatMap(({ at, value }) => {
       const { refusedAt } = value.shown
       const isOver = refusedAt !== null && now() >= refusedAt
-      if (now() - at < minute || isOver || !unreachable.includes(value.host)) return []
-      const why = `${value.host} does not answer now.`
+      if (now() - at < minute || isOver) return []
+      const why = lastSeenOnlyThere(value)
       return [{ ...value, shown: { ...value.shown, onlyThere: why } }]
     })
 
@@ -454,8 +464,7 @@ export function terminalMessages(
     if (!openPermissions().some(({ shown }) => shown.id === id)) await readAgain()
     const open = openPermissions().find(({ shown }) => shown.id === id)
     const lastSeen = permissions.find(({ value }) => value.shown.id === id)
-    if (!open && lastSeen)
-      return refused(`${lastSeen.value.host} does not answer now. Nothing was sent.`)
+    if (!open && lastSeen) return refused(`${lastSeenOnlyThere(lastSeen.value)} Nothing was sent.`)
     if (!open) return { state: 'ended', ending: closed.get(id) ?? 'unknown' }
     const { host, lane, session, shown } = open
     const { onlyThere: why, refusedAt } = shown
@@ -735,7 +744,14 @@ export function terminalMessages(
         answering.get(key) ?? (asked.check ? whatBecameOf(key, actor) : sendAnswer(actor, asked))
       answering.set(key, running)
       try {
-        return await running
+        const result = await running
+        if (result.state === 'used' || result.state === 'ended') {
+          const remove = () =>
+            (permissions = permissions.filter(({ value }) => value.shown.id !== asked.id))
+          remove()
+          if (sweeping) inProcess('sweeps are only kept in memory', settled(sweeping).then(remove))
+        }
+        return result
       } finally {
         answering.delete(key)
         questions = { ...questions, at: 0 }

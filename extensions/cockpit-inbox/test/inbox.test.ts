@@ -656,6 +656,7 @@ const said = {
   host: 'box',
   lead: 'claude' as const,
   at: 4,
+  since: 0,
   text: 'Shall I water it?',
 }
 const readOf = (change: object = {}) => ({
@@ -736,7 +737,7 @@ it('does not ask again in chat what the same turn asked on a card, answered or n
   const askOfLane = placed((await reader.fresh()).asks[0], [])
   const at = 1_000_000_000
   const read = readOf()
-  const inChat = (when: number) => ({
+  const inChat = (when: number, since = at - 1) => ({
     ...read,
     questions: { asks: [] },
     chats: {
@@ -747,6 +748,7 @@ it('does not ask again in chat what the same turn asked on a card, answered or n
           host: 'box',
           lead: 'claude' as const,
           at: when,
+          since,
           text: 'Which?',
         },
       ],
@@ -760,6 +762,14 @@ it('does not ask again in chat what the same turn asked on a card, answered or n
   expect(withUltimates(answered, [inChat(at + 60_000)], lastCards).said).toEqual([])
   expect(withUltimates(answered, [{ ...inChat(at), place: 'b' }], lastCards).said).toHaveLength(1)
   expect(withUltimates(answered, [inChat(at + 3_600_000)], lastCards).said).toHaveLength(1)
+
+  const after = at + 60_000
+  const afterRequest = new Map<string, number>()
+  const request = { ...onCard, permission: { id: '01P', tool: 'Bash' } as never }
+  withUltimates({ asks: [request], unread: [] }, [inChat(at)], afterRequest)
+  const laterTurn = withUltimates(answered, [inChat(after, at + 1)], lastCards).said
+  const afterPermission = withUltimates(answered, [inChat(after)], afterRequest).said
+  expect([laterTurn.length, afterPermission.length]).toEqual([1, 1])
 })
 
 it('reads the answers the ledger kept, and names a ledger that keeps none', async () => {

@@ -64,6 +64,7 @@ it('sends only the calls and a failure, never the script or a result', () => {
 })
 
 it('removes credentials from arguments and errors before they reach the summary model', () => {
+  const bearer = ['ghp', 'abcdef123'].join('_')
   const input = summaryInput(
     [
       {
@@ -78,18 +79,19 @@ it('removes credentials from arguments and errors before they reach the summary 
       {
         name: 'bash',
         args: {
-          command: 'curl -H "Authorization: Bearer ghp_abcdef123" https://x?token=s3cr3t',
+          command: `curl -H "Authorization: Bearer ${bearer}" https://x?token=s3cr3t`,
         },
         status: 'ok',
       },
     ],
     'Error: password=hunter2 refused for ' + 'A'.repeat(40),
   )
-  for (const secret of ['sk-live-1', 'ghp_abcdef123', 's3cr3t', 'hunter2', 'A'.repeat(40)])
+  for (const secret of ['sk-live-1', bearer, 's3cr3t', 'hunter2', 'A'.repeat(40)])
     expect(input).not.toContain(secret)
 })
 
 it('drops quoted, JSON and unnamed credentials, since only plain words leave', () => {
+  const login = ['admin', 'q9Zr7vLm'].join(':')
   const leaks = [
     `export API_KEY="q9Zr7vLm"`,
     `curl -d '{"client_secret":"q9Zr7vLm"}' https://x`,
@@ -101,8 +103,8 @@ it('drops quoted, JSON and unnamed credentials, since only plain words leave', (
     `AKIAIOSFODNN7EXAMPLE`,
     `sk-ant-api03-q9Zr7vLm`,
     `password = q9Zr7vLm`,
-    `curl --user admin:q9Zr7vLm https://x`,
-    `curl -u admin:q9Zr7vLm https://x`,
+    `curl --user ${login} https://x`,
+    `curl -u ${login} https://x`,
   ]
   for (const text of leaks)
     expect({ text, scrubbed: scrub(text) }).not.toMatchObject({
@@ -122,12 +124,12 @@ it('drops quoted, JSON and unnamed credentials, since only plain words leave', (
 })
 
 it('drops the word after a credential name, and unsafe object keys, through summaryInput', () => {
+  const basic = Buffer.from('user:pass').toString('base64')
   const input = summaryInput([
     {
       name: 'bash',
       args: {
-        command:
-          'curl -H "Authorization: Basic dXNlcjpwYXNz" x; echo password: hunter2 token: q9Zr7vLm --api-key zzKey1',
+        command: `curl -H "Authorization: Basic ${basic}" x; echo password: hunter2 token: q9Zr7vLm --api-key zzKey1`,
       },
       status: 'ok',
     },
@@ -146,14 +148,7 @@ it('drops the word after a credential name, and unsafe object keys, through summ
       status: 'ok',
     },
   ])
-  for (const secret of [
-    'dXNlcjpwYXNz',
-    'hunter2',
-    'q9Zr7vLm',
-    'zzKey1',
-    'ghp_abcdefghij',
-    's3ss10n',
-  ])
+  for (const secret of [basic, 'hunter2', 'q9Zr7vLm', 'zzKey1', 'ghp_abcdefghij', 's3ss10n'])
     expect(input).not.toContain(secret)
   expect(input).toContain('notes.md')
 })

@@ -250,7 +250,7 @@ it('sends a picture as the line its lane can open, and none with an approval or 
 })
 
 it('hides a secret in what a question shows, and still sends the choice the ledger knows', async () => {
-  const secret = 'API_KEY=tomato'
+  const secret = 'API_KEY=banana'
   const option = { label: secret, description: secret, recommended: false, picture: null }
   const [question] = card().questions
   const asked = card({
@@ -263,7 +263,7 @@ it('hides a secret in what a question shows, and still sends the choice the ledg
   })
   const { asks } = await reader.shared()
   const shown = placed(asks[0], [])
-  expect(JSON.stringify(shown)).not.toContain('tomato')
+  expect(JSON.stringify(shown)).not.toContain('banana')
   expect(shown).toMatchObject({ qid, revision, questions: [{ options: [{}, {}] }] })
   expect(asks[0].questions[0].options[1].label).toBe(secret)
   const second = answer({ selections: [[1]] })

@@ -50,7 +50,7 @@ it.each([
 })
 
 it('hides a secret in the question, and reads a hostile message in no time', () => {
-  expect(askedIn('Should I use API_KEY=tomato1234567890 for it?')).not.toContain('tomato')
+  expect(askedIn('Should I use API_KEY=tomato for it?')).not.toContain('tomato')
   const started = performance.now()
   for (const part of [
     '"',

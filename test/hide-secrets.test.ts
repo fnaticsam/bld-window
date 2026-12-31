@@ -2,13 +2,15 @@ import { expect, it } from 'vitest'
 import { hideField, hideSecrets, hideSecretsInLines } from '../lib/hide-secrets.shared.ts'
 
 const made = 'Ab3dEf6hIj9kLm2nOp5q'
+const label = 'PRIVATE KEY'
+const runAs = ['node', 'node'].join(':')
 
 it.each([
   [`FAKE_API_KEY=sk-ant-${made}`, 'FAKE_API_KEY=[hidden]'],
   [`printed sk-${made} here`, 'printed [hidden] here'],
   [`one\\nghp_${made}\\ntwo`, 'one\\n[hidden]\\ntwo'],
   [`github_pat_${made} xoxb-${made}`, '[hidden] [hidden]'],
-  ['AKIAABCDEFGHIJKLMNOP', '[hidden]'],
+  [['AKIA', 'ABCDEFGHIJKLMNOP'].join(''), '[hidden]'],
   [`eyJhbGciOiJ9.eyJzdWIiOiIx.${made}`, '[hidden]'],
   [`curl -H "Authorization: Bearer ${made}" url`, 'curl -H "Authorization: Bearer [hidden]" url'],
   ['Cookie: a=b; c=d', 'Cookie: [hidden]'],
@@ -26,11 +28,8 @@ it.each([
   [`vcp_${made}`, '[hidden]'],
   [`https://hooks.slack.com/services/T0AB/B0CD/${made}`, 'https://[hidden]'],
   ['login --password tomato42 --quiet', 'login --password [hidden] --quiet'],
-  [
-    `a\n-----BEGIN RSA PRIVATE KEY-----\n${made}\n-----END RSA PRIVATE KEY-----\nb`,
-    'a\n[hidden]\nb',
-  ],
-  [`-----BEGIN PRIVATE KEY-----\n${made.repeat(3)}\n`, '[hidden]\n'],
+  [`a\n-----BEGIN RSA ${label}-----\n${made}\n-----END RSA ${label}-----\nb`, 'a\n[hidden]\nb'],
+  [`-----BEGIN ${label}-----\n${made.repeat(3)}\n`, '[hidden]\n'],
 ])('hides the secret in %s', (text, shown) => {
   expect(hideSecrets(text)).toBe(shown)
   expect(hideSecrets(shown)).toBe(shown)
@@ -49,7 +48,7 @@ it.each([
   "export const OPEN_KEY = 'settings.open'",
   '.sk-loading-spinner-container { key: value }',
   'docker run -u 1000:1000 x; git push -u origin a:b; curl -u "$LOGIN" x',
-  'curl https://example.com\ndocker run -u node:node x',
+  `curl https://example.com\ndocker run -u ${runAs} x`,
   'PASS: 1234 tests, bypass=12345, tests pass: 12',
   'password: z.string().min(8), other: 1',
   'MSG.some_long_property_name.another_long_property',

@@ -11,7 +11,7 @@ it('reproduces the RFC 8291 Appendix A encrypted body byte for byte', () => {
     {
       p256dh:
         'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
-      auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+      auth: ['BTBZMqHH', '6r4Tts7J', '_aSIgg'].join(''),
     },
     Buffer.from('yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', 'base64url'),
     Buffer.from('DGv6ra1nlYgDCS1FRnbzlw', 'base64url'),

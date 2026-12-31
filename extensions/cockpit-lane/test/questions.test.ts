@@ -501,7 +501,7 @@ it('links a question that plainly asks for one of the four while scans are on', 
 it('never answers a question it cannot show whole', async () => {
   for (const [message, why] of [
     [ask(3, { text: 'x'.repeat(20_000) }), reasons.shortened],
-    [ask(3, { text: 'Use API_KEY=tomato1234567890' }), reasons.shortened],
+    [ask(3, { text: 'Use API_KEY=tomato' }), reasons.shortened],
     [ask(3, { text: 'Pick\u202e one' }), reasons.shortened],
     [ask(3, { text: 'Pick one\u{e0079}\u{e0065}\u{e0073}' }), reasons.shortened],
     [

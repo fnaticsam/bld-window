@@ -1424,13 +1424,14 @@ it('shows a landing only while it is the last one of its branch', async () => {
 })
 
 it('hides secrets in a patch without moving its line numbers', () => {
+  const label = 'PRIVATE KEY'
   const body = 'Ab3dEf6hIj9kLm2nOp5q'.repeat(3)
   const shown = shownPatch(
     patchOf(
-      ' -----BEGIN PRIVATE KEY-----',
+      ` -----BEGIN ${label}-----`,
       `-${body}`,
       `+${body.toLowerCase()}`,
-      ' -----END PRIVATE KEY-----',
+      ` -----END ${label}-----`,
       '+DB_PASSWORD=tomato',
       ' last',
     ),

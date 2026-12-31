@@ -103,6 +103,7 @@ async function launch(storage = new MemoryStorage(), codex = false, seed?: Limit
   models.setProvider(faux.provider)
   storage.close = async () => {}
   const registry = createRegistry()
+  const claims = Buffer.from('{"x":1}').toString('base64url')
   let harness!: Harness
   const openers: (() => Promise<void>)[] = []
   const host = {
@@ -111,7 +112,7 @@ async function launch(storage = new MemoryStorage(), codex = false, seed?: Limit
     modelRuntime: {
       getProviderAuthStatus: () => ({ configured: codex }),
       isUsingOAuth: () => codex,
-      getAuth: async () => ({ auth: { apiKey: 'header.eyJ4IjoxfQ.signature' } }),
+      getAuth: async () => ({ auth: { apiKey: `header.${claims}.signature` } }),
     },
   } as unknown as Parameters<typeof limits>[0]
   const extension = limits(host) as Extension

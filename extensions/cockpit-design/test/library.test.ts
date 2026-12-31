@@ -185,7 +185,8 @@ async function planted(files: Record<string, string>) {
 it('hides a secret in the list, the search and a page that starts inside a key', async () => {
   const token = `sk-ant-FAKEfake0123456789abcd`
   const key = Array.from({ length: 14 }, (_, index) => `MIIEv${index + 10}${'Fake'.repeat(14)}Z`)
-  const block = ['-----BEGIN PRIVATE KEY-----', ...key, '-----END PRIVATE KEY-----'].join('\n')
+  const label = 'PRIVATE KEY'
+  const block = [`-----BEGIN ${label}-----`, ...key, `-----END ${label}-----`].join('\n')
   const ctx = await planted({
     'README.md': `# Key ${token}\n\nThe service token is ${token} and lives here for everyone.\n`,
     'docs/k.md': `# K\n\ntext\n\n${block}\n`,

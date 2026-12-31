@@ -83,8 +83,8 @@ Dictation: a mic button in every prompt box records speech and puts its transcri
   transcribed once more and inserted at the cursor exactly as without streaming, and the preview goes. Typing in the
   box during streaming stops the take with the stop cue. With a custom `sink`, typing does not stop the take and the
   preview clears on stop. Switching sinks mid-take drops the preview and segment work.
-  Each segment is a durable `dictation.segment` effect keyed by take and index in the
-  `dictation.segments` document: a repeat (a retry after a dropped connection, a reload or a host restart) returns the
+  Each segment is a durable `dictation.segment` effect keyed by take, index and a hash of its sound in the
+  `dictation.segments` document, which only the server reads: a repeat (a retry after a dropped connection, a reload or a host restart) returns the
   stored text or waits for the running one. That is one committed result per key, not one transcriber run: an attempt
   cut off by a restart, or one that failed, runs again. Silence answers `''`. Segment audio waits in
   `<home>/dictation/<take>/` only until its segment settles: settling queues a durable removal task, and opening the

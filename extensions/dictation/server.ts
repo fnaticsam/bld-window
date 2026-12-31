@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from '@earendil-works/chord/context'
@@ -61,7 +61,7 @@ function dictationSettings(settings: JsonObject): DictationSettings {
 }
 
 type Segment = { task?: TaskId<EffectOutcome<string>>; file?: string; text?: string }
-type Input = { take: string; index: number; file: string }
+type Input = { take: string; index: string; file: string }
 type Segments = { takes: Record<string, { at: number; segments: Record<string, Segment> }> }
 
 export const SegmentsState = defineDoc<Segments>({
@@ -73,7 +73,6 @@ export const SegmentsState = defineDoc<Segments>({
   checkpointWhen: checkpointEvery(100),
   initial: () => ({ takes: {} }),
 })
-export const docs = [SegmentsState]
 
 export const traceSealed = true
 
@@ -123,11 +122,12 @@ const segmentEffect = (host: ExtensionHost) =>
 async function transcribeSegment(
   host: ExtensionHost,
   take: string,
-  index: number,
+  position: number,
   audio: Buffer,
   signal: AbortSignal,
 ) {
   const harness = host.harness()
+  const index = `${position}.${createHash('sha256').update(audio).digest('hex')}`
   const known = (await harness.snapshot(SegmentsState, ROOT_CONVERSATION_ID, context))?.takes[take]
     ?.segments[index]
   if (known?.text !== undefined) return known.text

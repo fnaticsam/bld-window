@@ -6,6 +6,7 @@ import { prepareHarness } from '../../../server/harness.ts'
 import type { OpenHost } from '../../../server/harness.ts'
 import { createTestExtensionHost, openers, temp, until } from '../../../test/helpers.ts'
 import dictationExtension, { actions } from '../server.ts'
+import * as facet from '../server.ts'
 
 const transcribed = vi.hoisted(() => ({
   calls: [] as string[],
@@ -128,4 +129,13 @@ it('a failed segment is forgotten so the same index can try again', async () => 
   expect(await actions.segment({ take, index: 2, audio: wav('three') }, action)).toEqual({
     text: '',
   })
+})
+
+it('gives heard words only for the same sound, in no document a page can watch and not in the call log', async () => {
+  const { action } = await fixture()
+  transcribed.answer = async (heard) => `heard ${heard}`
+  await actions.segment({ take, index: 0, audio: wav('mine') }, action)
+  const other = await actions.segment({ take, index: 0, audio: wav('other') }, action)
+  expect(other.text).toBe('heard other')
+  expect({ docs: [], ...facet }).toMatchObject({ traceSealed: true, docs: [] })
 })

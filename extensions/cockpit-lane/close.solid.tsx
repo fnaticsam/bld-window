@@ -217,9 +217,7 @@ function CloseLane(props: Told & { lane: ToClose }) {
             }
           >
             <Show when={kept()}>
-              {(it) => (
-                <ReopenButton lane={it()} onOpened={(id) => props.onReopened(id, lane.place)} />
-              )}
+              {(it) => <ReopenButton lane={it()} onOpened={props.onReopened} />}
             </Show>
             <Button onClick={leave}>Done</Button>
           </Show>

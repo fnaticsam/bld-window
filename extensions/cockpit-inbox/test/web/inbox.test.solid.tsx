@@ -1605,6 +1605,9 @@ it('still says in the chat that a question cannot be shown while a card for an a
     expect(chat.textContent).toContain('It stays on Rose.')
   })
   expect(chat.textContent).toContain('Its question cannot be read.')
+  const old = renderSolid(() => <LaneQuestions lane="l-1" place="garden" />)
+  flush()
+  expect(old.textContent).not.toMatch(/It stays on Rose|Its question cannot be read/)
 })
 
 it('sends nothing for a tap right after the buttons of a request come back', () => {

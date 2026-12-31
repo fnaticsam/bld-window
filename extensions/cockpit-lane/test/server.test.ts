@@ -1568,7 +1568,7 @@ it('lists what the idle @ultimate asked in plain words until the user replies', 
 })
 
 it('remembers that a lane asked while its computer or chat gives no answer', async () => {
-  const { askedInChats, behaviour, feed } = await garden()
+  const { actions, askedInChats, behaviour, ctx, feed } = await garden()
   const idle: ServerLane = { ...feed.lanes[1], id: 'l-2', host: 'laptop', state: 'idle' }
   feed.lanes.splice(0, 2, idle, { ...idle, id: 'l-3', host: 'box' })
   const says = (text: string) => () => {
@@ -1598,6 +1598,16 @@ it('remembers that a lane asked while its computer or chat gives no answer', asy
   await becomes('l-2')
   feed.lanes.unshift(ended)
   behaviour.far = says('It is watered.')
+  await becomes('')
+  feed.lanes[0] = idle
+  behaviour.far = says('Shall I water it?')
+  await becomes('l-2')
+  feed.lanes[0] = { ...ended, ended: `${key}:77:then` }
+  feed.lanes[1] = { ...feed.lanes[1], state: 'working', claudeSession: key }
+  await becomes('l-2')
+  feed.lanes[1].host = idle.host
+  const chat = await actions.session({ place: 'garden', lane: idle.id }, ctx)
+  expect(chat).toEqual({ state: 'unavailable', reason: 'This lane has ended.' })
   await becomes('')
 })
 
@@ -1864,12 +1874,19 @@ it('reopens a closed lane once, by its record alone, and only for the owner', as
     reopen: { result: 'opened', lane: named.lane },
     opened: { result: 'starting', lane: named.lane, reason: 'It asks something.' },
   }
-  feed.lanes = [lane(named.lane, { place: 'garden' }) as (typeof feed.lanes)[0]]
+  feed.lanes = [lane(named.lane, { place: 'second' }) as (typeof feed.lanes)[0]]
   feed.freshness = { state: 'fresh', at: 2 }
   const listed = { lanes: [{ ...shown, lead: 'claude', at: 1 }], unread: [] }
   expect(await actions.closedLanes({ place: 'garden' }, ctx)).toEqual(listed)
+  const cockpit = ctx.host.need(CockpitApi)
+  const [first] = await cockpit.places()
+  vi.spyOn(cockpit, 'places').mockResolvedValue([first, { ...first, id: 'second', repo: '/two' }])
+  const rows = await cockpit.lanes('second')
+  const empty = { ...rows, lanes: [] }
+  vi.spyOn(cockpit, 'lanes').mockImplementation(async (id) => (id === 'second' ? rows : empty))
   const twice = await Promise.all([reopen({ folder: '/etc' }), reopen()])
-  expect(twice).toMatchObject([{ state: 'opened' }, { state: 'opened' }])
+  const opened = { state: 'opened', place: 'second', lane: named.lane }
+  expect(twice).toMatchObject([opened, opened])
   const actor = ['--actor', 'ultimate:owner@example.com']
   const flags = [...actor, '--host', 'box', '--lane', named.lane, '--record', named.record]
   const runs = command.runs.map(({ args }) => args)

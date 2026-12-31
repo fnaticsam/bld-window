@@ -97,7 +97,7 @@ A lane that ends its turn with a question in plain words has no card. While it i
 
 ## Which place and which chat
 
-A question belongs to a lane when both are on the same host and either their tmux session is the same or the lane is called `<mailbox>` or `lane-<mailbox>`. Exactly one lane has to fit; otherwise the question is in the Inbox only and never in a chat.
+A question can belong only to a lane on the same host. If the card gives a `lane_id`, only that lane fits. Otherwise the tmux session must match or the lane must be called `<mailbox>` or `lane-<mailbox>`. If no lane fits or several do, the question appears only in the Inbox.
 
 Its place is that lane's place, or else the place whose `lanes` lists the mailbox. A question that fits no place is listed last, under "In no project", and counts in the `+4` of the Inbox tab.
 

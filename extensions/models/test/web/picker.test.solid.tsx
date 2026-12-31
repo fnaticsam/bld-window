@@ -459,6 +459,19 @@ it('lets an agent start a provider login and answer a streamed secret prompt wit
   })
 })
 
+it('retries Cancel on the same login before reading its flow again', async () => {
+  renderSolid(() => <LoginDialog />)
+  openLogin(actions)
+  await sync()
+  await act('Faux credentials (API key, faux)', 'press')
+  harness.fetch.mockRejectedValueOnce(new TypeError('Offline'))
+  await act('Cancel login', 'press')
+  const next = harness.fetch.mock.calls.length
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(harness.fetch.mock.calls[next][0]).toBe('/api/extensions/models/actions/cancel')
+  expect(writes().at(-1)).toEqual(writes().at(-2))
+})
+
 it('attributes cancellation to the agent even when login returns its flow id after close', async () => {
   const pending = Promise.withResolvers<Response>()
   const mockResponse = harness.fetch.getMockImplementation()!

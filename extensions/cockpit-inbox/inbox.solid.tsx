@@ -833,9 +833,11 @@ export function LaneQuestions(props: {
       },
     })
   }
+  const inChat = ({ place, laneId }: Pick<Ask, 'place' | 'laneId'>) =>
+    place === props.place && laneId === props.lane
   const open = createMemo(() => {
     const { asking } = props
-    const known = read.asks().filter((ask) => ask.laneId === props.lane)
+    const known = read.asks().filter(inChat)
     const all =
       asking && !known.some(({ qid }) => qid === asking.qid)
         ? [...known, askInTerminal(asking, props.place, props.lane)]
@@ -856,23 +858,22 @@ export function LaneQuestions(props: {
     })),
   })
   const missing = () =>
-    open().some((ask) => !ask.move) || picker()
-      ? []
-      : read.missing().filter(({ laneId }) => laneId === props.lane)
-  const closed = createMemo(() => read.closedTexts().filter(({ ask }) => ask.laneId === props.lane))
+    open().some((ask) => !ask.move) || picker() ? [] : read.missing().filter(inChat)
+  const closed = createMemo(() => read.closedTexts().filter(({ ask }) => inChat(ask)))
   const sent = createMemo(() =>
-    allDrafts().filter(
-      (draft) => draft.ask.laneId === props.lane && (draft.sentAt ?? 0) >= openedAt,
-    ),
+    allDrafts().filter((draft) => inChat(draft.ask) && (draft.sentAt ?? 0) >= openedAt),
   )
   const waiting = () => open().filter(({ delivery }) => delivery !== 'pending').length
   const seen = createMemo<Ask[]>((before = []) => {
     const now = open().filter(({ permission }) => permission && !permission.mayBeQuestion)
-    return [...before.filter(({ qid }) => !now.some((ask) => ask.qid === qid)), ...now]
+    const kept = before.filter(
+      (ask) => inChat(ask) && !read.asks().some(({ qid }) => qid === ask.qid),
+    )
+    return [...kept, ...now]
   })
   const over = () => {
     const isOpen = (qid: string) => open().some((ask) => ask.qid === qid)
-    const here = allGiven().filter(({ ask, at }) => ask.laneId === props.lane && at >= openedAt)
+    const here = allGiven().filter(({ ask, at }) => inChat(ask) && at >= openedAt)
     const known = new Map([...seen(), ...here.map(({ ask }) => ask)].map((ask) => [ask.qid, ask]))
     return [...known.values()].filter(({ qid }) => isOver(qid) || (!read.loading() && !isOpen(qid)))
   }

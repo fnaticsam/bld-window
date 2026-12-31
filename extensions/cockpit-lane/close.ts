@@ -4,8 +4,9 @@ import { errnoCode, isMissing } from '../../lib/errors.shared.ts'
 import { onlyOursToChange, UnsafeCommand } from '../../lib/own-command.ts'
 import { cut, isObject, parseLine, stringOf } from './records.ts'
 import type { Json } from './records.ts'
-import type { Closed, ClosedLane, Closing, Reopened } from './refs.ts'
+import type { Closed, ClosedLane, Closing, Reopened as Listed } from './refs.ts'
 
+type Reopened = Exclude<Listed, { state: 'opened' }> | { state: 'opened'; lane: string }
 export type LaneToClose = { actor: string; host: string; lane: string }
 export type LaneToReopen = LaneToClose & { record: string }
 

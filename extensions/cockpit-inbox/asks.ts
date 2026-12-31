@@ -99,8 +99,8 @@ const withoutSecrets = (ask: Ask): Ask => ({
 })
 
 const ownsMailbox = (lane: ServerLane, ask: LedgerAsk, place: PlaceSetting) => {
-  if (ask.askedBy !== undefined) return lane.id === ask.askedBy
   if (lane.host !== ask.host) return false
+  if (ask.askedBy !== undefined) return lane.id === ask.askedBy
   if (lane.id === `ultimate:${place.id}`)
     return ask.lane === `ultimate-${place.id}` && place.lanes.includes(ask.lane)
   return (

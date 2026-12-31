@@ -7,6 +7,7 @@ import type { ClosedLane, Reopened } from './refs.ts'
 export type ToReopen = Pick<ClosedLane, 'lane' | 'record' | 'host' | 'name' | 'at'> & {
   place: string
 }
+type OnOpened = (lane: string, place: string) => void
 type Answer = Reopened | { state: 'unknown'; reason: string }
 export type Reopening = Answer | { state: 'opening' | 'checking' }
 
@@ -36,7 +37,7 @@ export function closedAgain(before: ReturnType<typeof reopenings.get>, listed: C
   reopenings.set(Object.fromEntries(still))
 }
 
-export async function reopen(lane: ToReopen, onOpened: (lane: string) => void, check?: true) {
+export async function reopen(lane: ToReopen, onOpened: OnOpened, check?: true) {
   const now = (step: Reopening) => reopenings.set({ ...reopenings.get(), [lane.record]: step })
   if (isBusy(reopenings.get()[lane.record])) return
   const from = location.hash
@@ -44,5 +45,5 @@ export async function reopen(lane: ToReopen, onOpened: (lane: string) => void, c
   const first = await ask(lane, check)
   const known = first.state === 'unknown' && !check ? await ask(lane, true) : first
   now(known)
-  if (known.state === 'opened' && location.hash === from) onOpened(known.lane)
+  if (known.state === 'opened' && location.hash === from) onOpened(known.lane, known.place)
 }

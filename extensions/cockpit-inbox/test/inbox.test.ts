@@ -498,7 +498,7 @@ it('ties a question to a lane only when exactly one fits on its own host', () =>
     'claude',
   ])
   expect(tie({ lane: 'orchard' })).toEqual([undefined, undefined, null])
-  expect(tie(decodeCards(v3(card({ lane_id: 'l-2' }))).asks[0])).toEqual(['Tools', 'l-2', 'claude'])
+  expect(tie(decodeCards(v3(card({ lane_id: 'l-2' }))).asks[0])).toEqual(['Tools', undefined, null])
   expect(
     tie({ lane: 'orchard', tmux: 'shed' }, [
       server('l-4', { tmux: { socket: 'default', session: 'shed' } }),

@@ -124,13 +124,19 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
   let flowId: string | undefined
   const startedBy = writerNow()
   const cancel = (source: string = startedBy) => lifetime.abort(source)
-  const sendCancel = (source: string) =>
-    flowId &&
-    writingAs(source, () =>
-      api
-        .action(CancelAction, { flowId: flowId! }, { conversationId, keepalive: true })
-        .catch(meansNone),
-    )
+  let cancelling: ReturnType<typeof stop> | undefined
+  const sendCancel = (source: string) => flowId && (cancelling ??= stop(flowId, source))
+  async function stop(id: string, source: string) {
+    const options = { conversationId, keepalive: true, timeoutMs: lostAnswerMs }
+    do {
+      try {
+        return await writingAs(source, () => api.action(CancelAction, { flowId: id }, options))
+      } catch (error) {
+        if (!isConnectionLost(error)) return errorMessage(error)
+      }
+      await pace(lookEveryMs, lifetime.signal).catch(ignoring(() => lifetime.signal.aborted))
+    } while (!lifetime.signal.aborted)
+  }
   const showEnded = () => {
     setFlow(undefined)
     setResult({ error: ended })
@@ -150,6 +156,8 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
   async function follow(id: string) {
     while (!lifetime.signal.aborted) {
       const { signal } = lifetime
+      const failed = cancelling && (await cancelling)
+      if (signal.aborted) return
       const options = { conversationId, signal, timeoutMs: lostAnswerMs }
       const next = await api
         .action(FlowAction, { flowId: id }, options)
@@ -158,6 +166,7 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
       if (next === null) return showEnded()
       if (next) setFlow(next)
       if (next && next.status !== 'running') return
+      if (next && failed) throw new Error(failed)
       await pace(lookEveryMs, signal).catch(meansNone)
     }
   }
@@ -329,7 +338,7 @@ function FlowView(props: {
           <Match when={status() === 'running' && id()}>
             <Button
               class={small}
-              onClick={(_, details) => props.attempt.sendCancel(details.source)}
+              onClick={(_, details) => void props.attempt.sendCancel(details.source)}
               size="sm"
               variant="ghost"
             >
@@ -558,7 +567,7 @@ function DeviceCode(props: { event: Extract<AuthEvent, { type: 'device_code' }> 
         </a>
         :
       </p>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <span class="rounded-md border border-border/80 bg-terminal px-3 py-1.5 text-[1.375rem] font-semibold tracking-[0.25em] text-foreground">
           <CopyValue field="device code" value={props.event.userCode} />
         </span>

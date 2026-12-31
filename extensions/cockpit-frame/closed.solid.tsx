@@ -28,7 +28,7 @@ const under = '-mt-0.5 pb-1.5 pl-7 text-[11px] max-md:text-[12px]'
 type Shown = {
   place: string
   open: string
-  onReopened: (lane: string) => void
+  onReopened: (lane: string, place: string) => void
 }
 
 function ClosedRow(

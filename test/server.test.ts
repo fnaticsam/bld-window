@@ -6,6 +6,7 @@ import type { Op } from '@earendil-works/chord/delta'
 import type { ConversationId, ConversationView } from '@earendil-works/pi-durable'
 import { InboxDoc, LiveDoc } from '@earendil-works/pi-durable'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import { CredentialSynchronizationError } from '@earendil-works/pi-coding-agent'
 import { describe, expect, it, vi } from 'vitest'
 import {
   fauxServer as createServer,
@@ -1928,16 +1929,17 @@ export const actions = { value: async () => 'ok' }`,
       },
     } as unknown as ReturnType<typeof server.host.modelRuntime.getProvider>)
     let answered = ''
-    vi.spyOn(server.host.modelRuntime, 'login').mockImplementation(
-      async (_provider, _type, interaction) => {
-        interaction.notify({ type: 'info', message: 'Stub login' })
-        answered = await interaction.prompt({ type: 'secret', message: 'Enter key' })
-        return { type: 'api_key', key: answered }
-      },
-    )
+    const providerLogin = vi.spyOn(server.host.modelRuntime, 'login')
+    providerLogin.mockImplementation(async (_provider, _type, interaction) => {
+      interaction.notify({ type: 'info', message: 'Stub login' })
+      answered = await interaction.prompt({ type: 'secret', message: 'Enter key' })
+      return { type: 'api_key', key: answered }
+    })
     const stream = await attach(server, { docs: ['models.login'] })
     const action = (name: string, args: unknown, conversationId = 1) =>
       post(server, `/api/extensions/models/actions/${name}`, { args, conversationId })
+    const answer = (flowId: string, value: string, prompt = 1) =>
+      action('answer', { flowId, value, prompt })
     const flow = async (flowId: string) => (await action('flow', { flowId })).data.result
     const login = async (conversationId = 1) => {
       const response = await action('login', { provider: 'stub', type: 'api_key' }, conversationId)
@@ -1947,9 +1949,7 @@ export const actions = { value: async () => 'ok' }`,
       return flowId
     }
     const first = await login()
-    expect((await action('answer', { flowId: first, value: 'not-a-real-credential' })).status).toBe(
-      200,
-    )
+    expect((await answer(first, 'not-a-real-credential')).status).toBe(200)
     await until(async () => (await flow(first)).status === 'complete')
     expect(answered).toBe('not-a-real-credential')
     expect(await flow(first)).toEqual({
@@ -1960,7 +1960,7 @@ export const actions = { value: async () => 'ok' }`,
       events: [],
     })
     const blank = await login()
-    expect((await action('answer', { flowId: blank, value: '' })).status).toBe(200)
+    expect((await answer(blank, '')).status).toBe(200)
     await until(async () => (await flow(blank)).status === 'complete')
     expect(answered).toBe('')
     const other = Number((await post(server, '/api/conversations', {})).data.id)
@@ -1968,7 +1968,7 @@ export const actions = { value: async () => 'ok' }`,
     expect((await action('cancel', { flowId: second })).status).toBe(200)
     await until(async () => (await flow(second)).status === 'cancel')
     expect((await flow(second)).prompt).toBeUndefined()
-    expect((await action('answer', { flowId: second, value: 'late-credential' })).data).toEqual({
+    expect((await answer(second, 'late-credential')).data).toEqual({
       error: 'Unknown login flow',
       rev: expect.any(Number),
     })
@@ -1984,6 +1984,21 @@ export const actions = { value: async () => 'ok' }`,
     const trace = JSON.stringify(server.extensions.trace.query({ limit: 1000 }))
     expect(trace).not.toContain('not-a-real-credential')
     expect(trace).not.toContain('late-credential')
+    providerLogin.mockImplementationOnce(async (provider, _type, ui) => {
+      const key = await ui.prompt({ type: 'secret', message: 'Enter key' })
+      answered = await ui.prompt({ type: 'text', message: 'Enter account' })
+      await action('cancel', { flowId: twice })
+      throw new CredentialSynchronizationError(provider, 'login', { type: 'api_key', key }, {})
+    })
+    const twice = await login()
+    await answer(twice, 'made-up-key')
+    await until(async () => (await flow(twice)).prompts === 2)
+    await answer(twice, 'made-up-key')
+    expect((await flow(twice)).prompt?.type).toBe('text')
+    await answer(twice, 'made-up-account', 2)
+    await until(async () => (await flow(twice)).status !== 'running')
+    expect(answered).toBe('made-up-account')
+    expect((await flow(twice)).status).toBe('complete')
     expect(JSON.stringify(stream.events)).not.toMatch(new RegExp(`Stub login|Enter key|${first}`))
     await stream.close()
     await server.harness.commit(async (tx) => {

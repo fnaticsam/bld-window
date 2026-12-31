@@ -24,7 +24,7 @@ it.each(['default', 'spare'])(
       login: async (
         _provider: string,
         _type: string,
-        { notify }: { notify: (event: unknown) => void },
+        { notify }: { notify: (event: unknown) => void; signal: AbortSignal },
       ) => {
         notify(code)
         await finish.promise
@@ -32,6 +32,7 @@ it.each(['default', 'spare'])(
     }
     const kept: Record<string, unknown> = {}
     const ctx = {
+      signal: new AbortController().signal,
       by: { source: 'person' },
       writer: { login: 'owner' },
       device: { login: 'owner' },
@@ -64,6 +65,15 @@ it.each(['default', 'spare'])(
     vi.spyOn(runtime, 'getProvider').mockReturnValueOnce({ auth: {} } as never)
     await expect(actions.login(args, ctx)).rejects.toThrow('Unsupported')
     expect(events.splice(0)).toEqual(profile === 'default' ? [] : ['settle', 'release'])
+    const gone = new AbortController()
+    vi.spyOn(runtime, 'login').mockImplementationOnce((_provider, _type, { signal }) => {
+      const left = new Promise<void>((_, reject) => signal.addEventListener('abort', reject))
+      gone.abort()
+      return left
+    })
+    const { flowId } = await actions.login(args, { ...ctx, signal: gone.signal })
+    expect(actions.flow({ flowId }, ctx)?.status).toBe('cancel')
+    events.splice(0)
     const pending = actions.login(args, ctx)
     await expect(actions.login(args, ctx)).rejects.toThrow(/existing/)
     const result = await pending

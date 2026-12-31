@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { addAbortListener } from 'node:events'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import type { AuthPrompt } from '@earendil-works/pi-ai'
 import {
@@ -11,6 +12,7 @@ import {
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
 import type { JsonObject } from '@earendil-works/pi-durable'
+import { CredentialSynchronizationError } from '@earendil-works/pi-coding-agent'
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import type { ActionContext } from '../../server/actions.ts'
 import type { ExtensionHost } from '../../server/extensions.ts'
@@ -51,6 +53,7 @@ export const docs = [Family]
 
 interface ProcessLocalLoginFlow {
   profile?: string
+  shown: LoginFlow
   controller: AbortController
   asked: ReturnType<typeof debounce>
   answer?: (value: string) => void
@@ -142,11 +145,15 @@ export const actions = {
       throw new Error('Finish the existing profile sign-in first.')
     const pages = flowsForTheirPages(host)
     const controller = new AbortController()
+    using request = new DisposableStack()
+    if (ctx.signal.aborted) controller.abort()
+    else request.use(addAbortListener(ctx.signal, () => controller.abort()))
     const asked = debounce(PAGE_GONE_MS, () => {
       pages.delete(flowId)
       controller.abort()
     })
-    const flow: ProcessLocalLoginFlow = { profile, controller, asked }
+    const shown: LoginFlow = { provider, type, status: 'running', prompts: 0, events: [] }
+    const flow: ProcessLocalLoginFlow = { profile, shown, controller, asked }
     live.set(flowId, flow)
     let target: { runtime: ModelRuntime; release: () => Promise<void> } | undefined
     const release = async () => {
@@ -168,9 +175,8 @@ export const actions = {
       await release()
       throw error
     }
-    const finished = [...pages].filter(([, shown]) => shown.status !== 'running')
+    const finished = [...pages].filter(([, page]) => page.status !== 'running')
     for (const [key] of finished.slice(0, -FINISHED_LOGIN_FLOW_LIMIT)) pages.delete(key)
-    const shown: LoginFlow = { provider, type, status: 'running', prompts: 0, events: [] }
     pages.set(flowId, shown)
     asked()
     const { signal } = flow.controller
@@ -229,6 +235,11 @@ export const actions = {
             shown.events.push(event)
           },
         })
+      } catch (error) {
+        if (!signal.aborted || !(error instanceof CredentialSynchronizationError)) throw error
+        await runtime.getAvailable().catch(() => {
+          console.error('models: could not refresh availability after login')
+        })
       } finally {
         await release()
       }
@@ -236,9 +247,9 @@ export const actions = {
     inProcess(
       'the login flow belongs to this process; its page reads a lost one as cancelled',
       signIn()
-        .then(() => {
+        .then((): 'complete' => {
           if (provider === 'openai-codex') host.codexAccounts?.changed(profile ?? 'default')
-          return signal.aborted ? 'cancel' : 'complete'
+          return 'complete'
         }, credentialSafeLoginRejection)
         .then(async (status) => {
           device?.resolve(undefined)
@@ -266,7 +277,15 @@ export const actions = {
     if (flow.profile) requireAccountOwner(ctx)
     const value = field(args, 'value')
     if (typeof value !== 'string') throw new Error('Expected value')
-    if (!flow.answer) throw new Error('No pending prompt for flow')
+    const prompt = field(args, 'prompt')
+    if (
+      typeof prompt !== 'number' ||
+      !Number.isInteger(prompt) ||
+      prompt < 1 ||
+      prompt > flow.shown.prompts
+    )
+      throw new Error('Expected prompt')
+    if (prompt < flow.shown.prompts || !flow.answer) return null
     flow.answer(value)
     return null
   }),

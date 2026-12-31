@@ -30,8 +30,11 @@ export const LoginAction = actionRef<
   { provider: string; type: AuthType; profile?: string },
   { flowId: string; code?: ProfileCode }
 >('models', 'login')
-/** `{ flowId, value }` → null: answer the flow's pending prompt; an empty answer is allowed. */
-export const AnswerAction = actionRef<{ flowId: string; value: string }, null>('models', 'answer')
+/** `{ flowId, value, prompt }` → null: answer the pending prompt numbered `prompt` by `prompts`; repeats are ignored and empty answers are allowed. */
+export const AnswerAction = actionRef<{ flowId: string; value: string; prompt: number }, null>(
+  'models',
+  'answer',
+)
 /** `{ flowId }` → null: cancel a running login flow. */
 export const CancelAction = actionRef<{ flowId: string }, null>('models', 'cancel')
 /** `{ provider }` → null: remove the provider's stored credential, which Pi shares. */

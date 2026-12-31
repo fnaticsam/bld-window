@@ -447,7 +447,7 @@ it('lets an agent start a provider login and answer a streamed secret prompt wit
     },
     {
       path: '/api/extensions/models/actions/answer',
-      body: { args: { flowId: 'flow-1', value: 'a-test-value' }, conversationId: 1 },
+      body: { args: { flowId: 'flow-1', value: 'a-test-value', prompt: 1 }, conversationId: 1 },
       source: 'agent',
     },
   ])

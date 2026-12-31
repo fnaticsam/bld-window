@@ -286,8 +286,9 @@ function FlowView(props: {
           {(event) => <EventView event={event()} />}
         </For>
         <Show when={promptKey()} keyed>
-          {(_key) => (
+          {(promptNumber) => (
             <PromptForm
+              promptNumber={promptNumber}
               flowId={id()!}
               conversationId={props.attempt.conversationId}
               prompt={flow()!.prompt!}
@@ -358,6 +359,7 @@ function FlowView(props: {
 
 function PromptForm(props: {
   flowId: string
+  promptNumber: number
   conversationId?: ConversationId
   prompt: AuthPrompt
 }) {
@@ -377,7 +379,7 @@ function PromptForm(props: {
     try {
       await api.action(
         AnswerAction,
-        { flowId: props.flowId, value: text },
+        { flowId: props.flowId, value: text, prompt: props.promptNumber },
         { conversationId: props.conversationId },
       )
     } catch (failure) {

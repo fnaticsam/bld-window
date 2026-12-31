@@ -95,7 +95,13 @@ export function withUltimates(
   known: { asks: Ask[]; unread: Unread[] },
   reads: Read[],
   lastCards = new Map<string, number>(),
-): { asks: Ask[]; said: Said[]; hadAsked: Said[]; unread: Unread[]; stopped: string[] } {
+): {
+  asks: Ask[]
+  said: Said[]
+  hadAsked: Pick<Said, 'place' | 'laneId'>[]
+  unread: Unread[]
+  stopped: string[]
+} {
   const inLedger = new Set(known.asks.map(asSeen))
   const own = reads.flatMap((read) =>
     read.questions.asks.map((ask) => askOf(ask, read)).filter((ask) => !inLedger.has(asSeen(ask))),
@@ -114,7 +120,7 @@ export function withUltimates(
   return {
     asks,
     said: inChats.filter(({ isOld }) => !isOld),
-    hadAsked: inChats.filter(({ isOld }) => isOld),
+    hadAsked: inChats.flatMap(({ isOld, place, laneId }) => (isOld ? [{ place, laneId }] : [])),
     stopped: reads.flatMap(({ place, questions }) => (questions.stopped ? [place] : [])),
     unread: [
       ...known.unread,

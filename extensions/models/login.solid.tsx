@@ -132,7 +132,10 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
       try {
         return await writingAs(source, () => api.action(CancelAction, { flowId: id }, options))
       } catch (error) {
-        if (!isConnectionLost(error)) return errorMessage(error)
+        if (!isConnectionLost(error)) {
+          cancelling = undefined
+          return
+        }
       }
       await pace(lookEveryMs, lifetime.signal).catch(ignoring(() => lifetime.signal.aborted))
     } while (!lifetime.signal.aborted)
@@ -156,7 +159,7 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
   async function follow(id: string) {
     while (!lifetime.signal.aborted) {
       const { signal } = lifetime
-      const failed = cancelling && (await cancelling)
+      await cancelling
       if (signal.aborted) return
       const options = { conversationId, signal, timeoutMs: lostAnswerMs }
       const next = await api
@@ -166,7 +169,6 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
       if (next === null) return showEnded()
       if (next) setFlow(next)
       if (next && next.status !== 'running') return
-      if (next && failed) throw new Error(failed)
       await pace(lookEveryMs, signal).catch(meansNone)
     }
   }

@@ -579,13 +579,13 @@ async function longList(on: Record<string, Freshness>, more: Record<string, unkn
 }
 const fresh = (): Freshness => ({ state: 'fresh', at: Date.now() })
 
-it('names the project before closing and follows the reopened lane to its new home', async () => {
+it('names the project before a lane is closed, and reopens it there', async () => {
   const page = await longList(
     { box: fresh() },
     {
       'cockpit-lane/lookToClose': { state: 'open', session: 's', since: null, reopens: null },
       'cockpit-lane/closeLane': { state: 'closed', at: 1, record: 'r' },
-      'cockpit-lane/reopenLane': { state: 'opened', lane: 'l-new', place: 'tools' },
+      'cockpit-lane/reopenLane': { state: 'opened', lane: 'l-new' },
     },
   )
   page.querySelector<HTMLElement>('[aria-label="Close bean-bed in Garden on box"]')!.click()
@@ -596,7 +596,7 @@ it('names the project before closing and follows the reopened lane to its new ho
     ;[...box.querySelectorAll('button')].find((each) => each.textContent.includes(word))!.click()
     await settle()
   }
-  await vi.waitFor(() => expect(location.hash).toBe('#/tools/agent/l-new'))
+  await vi.waitFor(() => expect(location.hash).toBe('#/garden/agent/l-new'))
 })
 
 it('marks the entry of the long list when no question can be read', async () => {

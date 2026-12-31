@@ -372,7 +372,7 @@ export function Sidebar(props: {
   ended: (lane: Lane) => boolean
   waits: (lane: Lane) => boolean
   waitOf: (lane: Lane) => Wait
-  onReopened: (lane: string, place: string) => void
+  onReopened: (lane: string) => void
   all?: { titleOf: (place: string | null) => string | undefined }
 }) {
   const listId = () => (props.all ? 'show:all' : props.place)

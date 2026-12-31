@@ -472,6 +472,22 @@ it('retries Cancel on the same login before reading its flow again', async () =>
   expect(writes().at(-1)).toEqual(writes().at(-2))
 })
 
+it('shows a login that succeeds while its Cancel is refused', async () => {
+  renderSolid(() => <LoginDialog />)
+  openLogin(actions)
+  await sync()
+  await act('Faux credentials (API key, faux)', 'press')
+  const refused = Response.json({ error: 'Unknown login flow' }, { status: 500 })
+  harness.fetch.mockResolvedValueOnce(refused)
+  await act('Cancel login', 'press')
+  await vi.advanceTimersByTimeAsync(1000)
+  shownFlow = { ...shownFlow, status: 'complete' }
+  await vi.advanceTimersByTimeAsync(1000)
+  flush()
+  expect(document.body.textContent).toContain('Logged in to')
+  expect(document.body.textContent).not.toContain('Unknown login flow')
+})
+
 it('attributes cancellation to the agent even when login returns its flow id after close', async () => {
   const pending = Promise.withResolvers<Response>()
   const mockResponse = harness.fetch.getMockImplementation()!

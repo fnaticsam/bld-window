@@ -627,7 +627,7 @@ export const ClosedLanesAction = actionRef<
  * terminal, as `reason` says. `refused` started nothing, and `unknown` could not tell: check again.
  */
 export type Reopened =
-  | { state: 'opened'; lane: string; place: string }
+  | { state: 'opened'; lane: string }
   | { state: 'starting'; reason: string | null }
   | { state: 'refused'; reason: string }
   | { state: 'unknown' }

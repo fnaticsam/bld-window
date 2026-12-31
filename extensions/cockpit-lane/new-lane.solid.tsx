@@ -820,7 +820,7 @@ function Wish(props: {
                     <ReopenButton
                       isMain
                       lane={{ ...it(), place: place() }}
-                      onOpened={(lane, to) => props.onGo({ lane, place: to })}
+                      onOpened={(lane) => props.onGo({ lane, place: place() })}
                     />
                   )}
                 </Show>

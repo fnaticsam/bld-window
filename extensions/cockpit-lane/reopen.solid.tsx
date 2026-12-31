@@ -11,7 +11,7 @@ export function useReopenings() {
 
 export function ReopenButton(props: {
   lane: ToReopen
-  onOpened: (lane: string, place: string) => void
+  onOpened: (lane: string) => void
   class?: string
   isMain?: true
 }) {

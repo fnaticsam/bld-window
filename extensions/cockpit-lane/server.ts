@@ -333,23 +333,6 @@ async function placeLead({ host }: Pick<ActionContext, 'host'>, place: string) {
     : await findUltimate(await host.projects(), setting.repo, setting.ultimate)
 }
 
-const isRunning = ({ state }: ServerLane) => state !== 'offline'
-async function runningOutside(host: ExtensionHost, place: string) {
-  const cockpit = host.need(CockpitApi)
-  const others = (await cockpit.places()).filter(({ id }) => id !== place)
-  const read = await Promise.all(others.map(({ id }) => cockpit.lanes(id)))
-  return read.flatMap(({ lanes }) => lanes.filter(isRunning))
-}
-
-function resumed(lane: ServerLane, running: ServerLane[]) {
-  return running.some(
-    (other) =>
-      other.host === lane.host &&
-      other.lead === lane.lead &&
-      (other.claudeSession ?? other.thread) === endedId(lane.ended!),
-  )
-}
-
 async function findLane(
   { host }: ActionContext,
   { place, lane: named, worker }: ReturnType<typeof argsOf>,
@@ -363,10 +346,6 @@ async function findLane(
     return unavailable(
       'This lane is not in the list. It may have ended, or moved to another project.',
     )
-  if (lane.ended) {
-    const running = [...lanes.filter(isRunning), ...(await runningOutside(host, place))]
-    if (resumed(lane, running)) return unavailable(await endedWords(host, lane))
-  }
   return {
     state: 'asked',
     lane: chat ? { ...lane, id } : lane,
@@ -430,15 +409,12 @@ async function isListed(
   { host, signal }: ActionContext,
   { place, lane, on, at }: { place: string; lane: string; on: string; at: number },
 ) {
-  const matches = (item: ServerLane) => item.id === lane && item.host === on && isRunning(item)
   for (let looks = 0; looks < looksForIt; looks++) {
     if (looks) await pace(betweenLooks, signal)
     const { lanes, hosts } = await host.need(CockpitApi).lanes(place, { again: true })
     const read = hosts.find((item) => item.host === on)?.freshness
-    if (read?.state !== 'fresh' || read.at <= at) continue
-    if (lanes.some(matches)) return place
-    const found = (await runningOutside(host, place)).find(matches)
-    if (found) return found.place
+    const found = lanes.find(({ id }) => id === lane)
+    if (read?.state === 'fresh' && read.at > at && found && found.state !== 'offline') return true
   }
   return false
 }
@@ -509,7 +485,7 @@ async function whereItIs(
       reason: `It is open, but no project here shows it. Add ${project.name} to the lanes of its place in cockpit.places.`,
     }
   const listed = await isListed(ctx, { place, lane: now.lane, on: lane.host, at })
-  return listed ? { ...now, place: listed } : stillStarting
+  return listed ? { ...now, place } : stillStarting
 }
 
 async function startLane(ctx: ActionContext, args: Record<string, unknown>): Promise<Started> {
@@ -1056,6 +1032,14 @@ export function laneActions(sources: Sources) {
     } catch (error) {
       return unread(messageOf(error))
     }
+  }
+
+  const isRunning = ({ state }: ServerLane) => state !== 'offline'
+  async function runningOutside(host: ExtensionHost, place: string) {
+    const cockpit = host.need(CockpitApi)
+    const others = (await cockpit.places()).filter(({ id }) => id !== place)
+    const read = await Promise.all(others.map(({ id }) => cockpit.lanes(id)))
+    return read.flatMap(({ lanes }) => lanes.filter(isRunning))
   }
 
   async function waiting(host: ExtensionHost, place: string) {
@@ -1739,7 +1723,7 @@ export function laneActions(sources: Sources) {
         meansNone,
       )
       if (listed === undefined) return { state: 'unknown' }
-      return listed ? { ...reopened, place: listed } : { state: 'starting', reason: null }
+      return listed ? reopened : { state: 'starting', reason: null }
     }),
     newLaneOffered: implementAction(NewLaneOfferedAction, async (_, ctx) => {
       await ctx.host.need(CockpitApi).admit(ctx, 'write')

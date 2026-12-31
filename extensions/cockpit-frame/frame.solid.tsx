@@ -593,7 +593,7 @@ function Window(props: {
       landed={news()}
       lanes={inView()}
       main={main()}
-      onReopened={(lane, to) => void openReopened(lane, to)}
+      onReopened={(lane) => void openReopened(lane)}
       page={page()}
       place={place().id}
       stateOf={stateOf}

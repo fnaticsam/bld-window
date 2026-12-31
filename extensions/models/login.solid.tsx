@@ -33,10 +33,8 @@ import {
   cn,
   errorMessage,
   refreshModels,
-  ROOT,
   useConversationId,
   useDialog,
-  useDocOf,
   useExternal,
   useModels,
   useNow,
@@ -45,9 +43,10 @@ import {
 } from '@/sdk/solid'
 import type { AuthEvent, AuthPrompt } from '@/sdk/solid'
 import type { ConversationId } from '@earendil-works/pi-durable'
-import { meansNone } from '../../lib/errors.shared.ts'
-import type { ProfileCode } from './refs.ts'
-import { AnswerAction, CancelAction, LoginAction, LoginDoc, LogoutAction } from './refs.ts'
+import { ignoring, isConnectionLost, meansNone } from '../../lib/errors.shared.ts'
+import { pace } from '../../lib/timers.shared.ts'
+import type { LoginFlow, ProfileCode } from './refs.ts'
+import { AnswerAction, CancelAction, FlowAction, LoginAction, LogoutAction } from './refs.ts'
 import {
   authLabel,
   conversationOf,
@@ -67,6 +66,8 @@ type Method = {
 }
 const methodKey = (method: Method) => `${method.provider.id}:${method.type}`
 const typeLabel = (method: Method) => (method.type === 'api_key' ? 'API key' : 'OAuth')
+const lookEveryMs = 1000
+const lostAnswerMs = 10_000
 const small = 'h-7 text-[0.75rem]'
 
 export function LoginDialog() {
@@ -118,21 +119,40 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
     error?: string
     code?: ProfileCode
   }>()
+  const [flow, setFlow] = createSignal<LoginFlow>()
   let flowId: string | undefined
   const startedBy = writerNow()
   const cancel = (source: string = startedBy) => lifetime.abort(source)
-  const sendCancel = () =>
+  const sendCancel = (source: string) =>
     flowId &&
-    writingAs(lifetime.signal.reason, () =>
+    writingAs(source, () =>
       api
         .action(CancelAction, { flowId: flowId! }, { conversationId, keepalive: true })
         .catch(meansNone),
     )
   addEventListener('pagehide', () => cancel(), { signal: lifetime.signal })
-  lifetime.signal.addEventListener('abort', () => void sendCancel(), { once: true })
+  lifetime.signal.addEventListener('abort', () => void sendCancel(lifetime.signal.reason), {
+    once: true,
+  })
   const finish = () => {
     flowId = undefined
     cancel()
+  }
+  async function follow(id: string) {
+    while (!lifetime.signal.aborted) {
+      const { signal } = lifetime
+      const options = { conversationId, signal, timeoutMs: lostAnswerMs }
+      const next = await api
+        .action(FlowAction, { flowId: id }, options)
+        .catch(ignoring(isConnectionLost, () => signal.aborted))
+      if (signal.aborted) return
+      if (next !== undefined) {
+        const { provider, type } = method
+        setFlow(next ?? { provider: provider.id, type, status: 'cancel', prompts: 0, events: [] })
+        if (next?.status !== 'running') return
+      }
+      await pace(lookEveryMs, signal).catch(meansNone)
+    }
   }
   async function start() {
     try {
@@ -142,15 +162,18 @@ function beginLogin(method: Method, conversationId: ConversationId | undefined) 
         { conversationId },
       )
       flowId = next.flowId
-      if (lifetime.signal.aborted) await sendCancel()
-      else setResult(next)
+      if (lifetime.signal.aborted) await sendCancel(lifetime.signal.reason)
+      else {
+        setResult(next)
+        await follow(flowId)
+      }
     } catch (failure) {
       if (!lifetime.signal.aborted) setResult({ error: errorMessage(failure) })
-      finish()
+      cancel()
     }
   }
   void start()
-  return { method, conversationId, result, cancel, finish }
+  return { method, conversationId, result, flow, cancel, sendCancel, finish }
 }
 
 type Attempt = ReturnType<typeof beginLogin>
@@ -210,13 +233,12 @@ function FlowView(props: {
   pick: () => void
   retry: () => void
 }) {
-  const doc = useDocOf(() => ROOT, LoginDoc)
   const id = () => props.attempt.result()?.flowId
-  const flow = () => (id() ? doc()?.flows[id()!] : undefined)
+  const flow = () => props.attempt.flow()
   const failure = () => props.attempt.result()?.error ?? flow()?.error
   const status = createMemo(() => (failure() ? 'error' : (flow()?.status ?? 'running')))
   const promptKey = createMemo(() =>
-    status() === 'running' && flow()?.prompt ? JSON.stringify(flow()?.prompt) : undefined,
+    status() === 'running' && flow()?.prompt ? flow()?.prompts : undefined,
   )
   createEffect(status, (next) => {
     if (next !== 'running') props.attempt.finish()
@@ -299,7 +321,7 @@ function FlowView(props: {
           <Match when={status() === 'running' && id()}>
             <Button
               class={small}
-              onClick={(_, details) => props.attempt.cancel(details.source)}
+              onClick={(_, details) => props.attempt.sendCancel(details.source)}
               size="sm"
               variant="ghost"
             >

@@ -84,7 +84,9 @@ async function sync() {
   flush()
 }
 
+let shownFlow: object
 beforeEach(async () => {
+  shownFlow = { provider: 'faux', type: 'api_key', status: 'running', prompts: 0, events: [] }
   vi.useFakeTimers()
   harness.sources.length = 0
   server.subscriptions.length = 0
@@ -100,6 +102,7 @@ beforeEach(async () => {
           families: [{ name: 'Review', model: 'faux/atlas', thinking: 'high', color: 'blue' }],
         },
       })
+    if (path.endsWith('/flow')) return Response.json({ result: shownFlow })
     if (path.endsWith('/login')) return Response.json({ result: { flowId: 'flow-1' } })
     return Response.json({ result: null })
   })
@@ -297,13 +300,8 @@ it('targets the side chat from thinking controls and the picker, including after
     expect(await act('Pick another model', 'press')).toMatchObject({ ok: true })
     expect(await act('Search model catalog', 'run', 'accounts/login')).toMatchObject({ ok: true })
     expect(await act('Faux credentials (API key, faux)', 'press')).toMatchObject({ ok: true })
-    server.of(1)!.send('doc', {
-      kind: 'models.login',
-      value: {
-        flows: { 'flow-1': { provider: 'faux', type: 'api_key', status: 'complete', events: [] } },
-      },
-    })
-    await sync()
+    shownFlow = { ...shownFlow, status: 'complete' }
+    await vi.advanceTimersByTimeAsync(1000)
     expect(await act('Pick a model', 'press')).toMatchObject({ ok: true })
     expect(container.querySelector('[data-highlighted][role="option"]')?.textContent).toContain(
       'orion',
@@ -427,14 +425,9 @@ it('lets an agent start a provider login and answer a streamed secret prompt wit
   await sync()
   await expectDistinctAgentNames(agent)
   expect(await act('Faux credentials (API key, faux)', 'press')).toMatchObject({ ok: true })
-  const flow = {
-    provider: 'faux',
-    type: 'api_key',
-    status: 'running',
-    prompt: { type: 'secret', message: 'Provider API key' },
-    events: [],
-  }
-  server.of(1)!.send('doc', { kind: 'models.login', value: { flows: { 'flow-1': flow } } })
+  const prompt = { type: 'secret', message: 'Provider API key' } as const
+  shownFlow = { ...shownFlow, prompt, prompts: 1 }
+  await vi.advanceTimersByTimeAsync(1000)
   await sync()
   await expectDistinctAgentNames(agent)
   const changes = vi.fn<Parameters<typeof agent.subscribe>[0]>()

@@ -22,6 +22,7 @@ interface Entry {
 
 const privateActions = new Set([
   'models/login',
+  'models/flow',
   'models/answer',
   'models/cancel',
   'models/logout',

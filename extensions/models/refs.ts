@@ -6,22 +6,26 @@ import type { AuthEvent, AuthPrompt, AuthType, ModelThinkingLevel } from '@earen
 import { actionRef, docRef } from '../../shared/extension-api.ts'
 import { defineEvent } from '../../shared/events.ts'
 
-/** One login flow as the browser sees it. Answers and credentials never enter it. */
+/**
+ * One login flow as the page that started it sees it. Answers and credentials never enter it; its prompt and events go
+ * when it ends. `prompts` counts the prompts so far, so a page can tell one asked again from the one it answered.
+ */
 export type LoginFlow = {
   provider: string
   type: AuthType
   status: 'running' | 'complete' | 'cancel' | 'error'
   /** The prompt waiting for an answer, without its `signal`. */
   prompt?: AuthPrompt
+  prompts: number
   events: AuthEvent[]
   error?: string
 }
 
-/** The login flows by flow id, on the root conversation (logins are machine-wide); finished ones are kept for a while. */
-export const LoginDoc = docRef<{ flows: Record<string, LoginFlow> }>('models.login')
+/** `{ flowId }` → the flow, or null for one that is gone, as after a restart. Only the page that started it has its id. */
+export const FlowAction = actionRef<{ flowId: string }, LoginFlow | null>('models', 'flow')
 
 export type ProfileCode = Extract<AuthEvent, { type: 'device_code' }>
-/** Starts a login. Named profile device codes go only to the requesting owner, never to LoginDoc. */
+/** Starts a login. Named profile device codes go only to the requesting owner, never into its flow. */
 export const LoginAction = actionRef<
   { provider: string; type: AuthType; profile?: string },
   { flowId: string; code?: ProfileCode }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import type { AuthEvent, AuthPrompt, AuthType } from '@earendil-works/pi-ai'
+import type { AuthPrompt } from '@earendil-works/pi-ai'
 import {
   AgentDoc,
   configure,
@@ -10,6 +10,7 @@ import {
   hook,
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
+import type { JsonObject } from '@earendil-works/pi-durable'
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import type { ActionContext } from '../../server/actions.ts'
 import type { ExtensionHost } from '../../server/extensions.ts'
@@ -21,37 +22,23 @@ import {
   AnswerAction,
   CancelAction,
   FamiliesAction,
+  FlowAction,
   LoginAction,
-  LoginDoc,
   LogoutAction,
   RefreshCatalogAction,
   SaveFamiliesAction,
   SetDefaultAction,
   SetFamilyAction,
 } from './refs.ts'
-import type { ProfileCode, SaveFamilies } from './refs.ts'
+import type { LoginFlow, ProfileCode, SaveFamilies } from './refs.ts'
 import { DEFAULT_FAMILY } from '../../lib/families.shared.ts'
 import { familiesView, saveFamilies, setDefault } from './families.ts'
 import { checkLogin, fallback, loginChecks as newLoginChecks } from './fallback.ts'
 import { inProcess } from '../../lib/errors.shared.ts'
 import { checkpointEvery } from '../../shared/checkpoint.ts'
 
-type MutableJson<T> = T extends readonly (infer U)[]
-  ? MutableJson<U>[]
-  : T extends object
-    ? { -readonly [K in keyof T]: MutableJson<T[K]> }
-    : T
-type PromptWithoutSignal<T> = T extends AuthPrompt ? Omit<T, 'signal'> : never
-export type LoginFlow = {
-  provider: string
-  type: AuthType
-  status: 'running' | 'complete' | 'cancel' | 'error'
-  prompt?: MutableJson<PromptWithoutSignal<AuthPrompt>>
-  events: MutableJson<AuthEvent>[]
-  error?: string
-}
-export const Logins = defineDoc<{ flows: Record<string, LoginFlow> }>({
-  kind: LoginDoc.kind,
+export const RetiredLogins = defineDoc<{ flows: JsonObject }>({
+  kind: 'models.login',
   checkpointWhen: checkpointEvery(100),
   version: 1,
   scope: 'conversation',
@@ -59,13 +46,12 @@ export const Logins = defineDoc<{ flows: Record<string, LoginFlow> }>({
   fork: 'initial',
   initial: () => ({ flows: {} }),
 })
-export const docs = [Logins, Family]
+export const docs = [Family]
 
 interface ProcessLocalLoginFlow {
   profile?: string
   controller: AbortController
   answer?: (value: string) => void
-  writes: Promise<void>
 }
 const FINISHED_LOGIN_FLOW_LIMIT = 10
 
@@ -79,6 +65,9 @@ function liveFlows(host: ExtensionHost) {
   })
 }
 
+const flowsForTheirPages = (host: ExtensionHost) =>
+  host.resource('models.login-pages', () => new Map<string, LoginFlow>())
+
 const field = <Name extends string>(args: ActionInput<Record<Name, unknown>>, name: Name) =>
   args && typeof args === 'object' && !Array.isArray(args) ? args[name] : undefined
 function text<Name extends string>(args: ActionInput<Record<Name, unknown>>, name: Name) {
@@ -91,9 +80,9 @@ function running(host: ExtensionHost, args: ActionInput<{ flowId: string }>) {
   if (!flow) throw new Error('Unknown login flow')
   return flow
 }
-const withoutUndefined = <T>(value: T): MutableJson<T> => JSON.parse(JSON.stringify(value))
 
 export const traceSealed = true
+export const pollActions = ['flow']
 
 const recordLoginChangeBestEffort = async (host: ActionContext['host'], provider: string) =>
   host
@@ -134,7 +123,7 @@ export const actions = {
     return null
   }),
   login: implementAction(LoginAction, async (args, ctx) => {
-    const { host, conversationId } = ctx
+    const { host } = ctx
     const named = field(args, 'profile') === undefined ? undefined : text(args, 'profile')
     const provider = text(args, 'provider')
     const type = field(args, 'type')
@@ -145,15 +134,10 @@ export const actions = {
     if (profile !== undefined && (provider !== 'openai-codex' || type !== 'oauth'))
       throw new Error('Use Codex OAuth to connect a profile')
     const live = liveFlows(host)
-    const harness = host.harness()
     const flowId = randomUUID()
     if (profile && [...live.values()].some((flow) => flow.profile === profile))
       throw new Error('Finish the existing profile sign-in first.')
-    const flow: ProcessLocalLoginFlow = {
-      profile,
-      controller: new AbortController(),
-      writes: Promise.resolve(),
-    }
+    const flow: ProcessLocalLoginFlow = { profile, controller: new AbortController() }
     live.set(flowId, flow)
     let target: { runtime: ModelRuntime; release: () => Promise<void> } | undefined
     const release = async () => {
@@ -170,30 +154,16 @@ export const actions = {
       runtime = target?.runtime ?? host.modelRuntime
       if (!runtime.getProvider(provider)?.auth[type === 'oauth' ? 'oauth' : 'apiKey']?.login)
         throw new Error('Unsupported provider or login type')
-      await harness.commit(async (tx) => {
-        if (conversationId !== undefined && !(await tx.conversation(conversationId)))
-          throw new Error('Unknown conversation')
-        const { flows } = await tx.doc(Logins, ROOT_CONVERSATION_ID)
-        const finished = Object.keys(flows).filter((key) => flows[key].status !== 'running')
-        for (const key of finished.slice(0, -FINISHED_LOGIN_FLOW_LIMIT)) delete flows[key]
-        flows[flowId] = { provider, type, status: 'running', events: [] }
-      }, context)
     } catch (error) {
       live.delete(flowId)
       await release()
       throw error
     }
-    const queueLoginDocumentUpdate = (change: (state: LoginFlow) => void) => {
-      flow.writes = flow.writes
-        .then(() =>
-          host.harness().commit(async (tx) => {
-            const state = (await tx.doc(Logins, ROOT_CONVERSATION_ID)).flows[flowId]
-            if (state) change(state)
-          }, context),
-        )
-        .catch((error: unknown) => console.error('models: login document not updated:', error))
-      return flow.writes
-    }
+    const pages = flowsForTheirPages(host)
+    const finished = [...pages].filter(([, shown]) => shown.status !== 'running')
+    for (const [key] of finished.slice(0, -FINISHED_LOGIN_FLOW_LIMIT)) pages.delete(key)
+    const shown: LoginFlow = { provider, type, status: 'running', prompts: 0, events: [] }
+    pages.set(flowId, shown)
     const { signal } = flow.controller
     const device = profile ? Promise.withResolvers<ProfileCode | undefined>() : undefined
     const credentialSafeLoginRejection = (): 'cancel' | 'error' =>
@@ -217,10 +187,7 @@ export const actions = {
               const cleanup = () => {
                 for (const item of signals) item.removeEventListener('abort', abort)
                 delete flow.answer
-                inProcess(
-                  'the login prompt belongs to this process; open cancels stranded flows',
-                  queueLoginDocumentUpdate((state) => delete state.prompt),
-                )
+                delete shown.prompt
               }
               const abort = () => {
                 cleanup()
@@ -238,12 +205,8 @@ export const actions = {
                 item.addEventListener('abort', abort, { once: true })
               }
               const { signal: _signal, ...wire } = prompt
-              inProcess(
-                'the login prompt belongs to this process; open cancels stranded flows',
-                queueLoginDocumentUpdate((state) => {
-                  state.prompt = withoutUndefined(wire)
-                }),
-              )
+              shown.prompt = wire
+              shown.prompts++
             })
           },
           notify: (event) => {
@@ -254,10 +217,7 @@ export const actions = {
               }
               return
             }
-            inProcess(
-              'login notifications belong to this process; open cancels stranded flows',
-              queueLoginDocumentUpdate((state) => state.events.push(withoutUndefined(event))),
-            )
+            shown.events.push(event)
           },
         })
       } finally {
@@ -265,7 +225,7 @@ export const actions = {
       }
     }
     inProcess(
-      'the login flow belongs to this process; open cancels stranded flows',
+      'the login flow belongs to this process; its page reads a lost one as cancelled',
       signIn()
         .then(() => {
           if (provider === 'openai-codex') host.codexAccounts?.changed(profile ?? 'default')
@@ -274,18 +234,21 @@ export const actions = {
         .then(async (status) => {
           device?.resolve(undefined)
           live.delete(flowId)
+          shown.events = []
+          delete shown.prompt
           if (status === 'complete') await recordLoginChangeBestEffort(host, provider)
-          return queueLoginDocumentUpdate((state) => {
-            state.status = status
-            delete state.prompt
-            if (status === 'error') state.error = 'Login failed'
-          })
+          if (status === 'error') shown.error = 'Login failed'
+          shown.status = status
         })
         .catch(() => host.notice('Login flow finalization failed')),
     )
     const code = await device?.promise
     return code ? { flowId, code } : { flowId }
   }),
+  flow: implementAction(
+    FlowAction,
+    (args, { host }) => flowsForTheirPages(host).get(text(args, 'flowId')) ?? null,
+  ),
   answer: implementAction(AnswerAction, async (args, ctx) => {
     const flow = running(ctx.host, args)
     if (flow.profile) requireAccountOwner(ctx)
@@ -293,7 +256,6 @@ export const actions = {
     if (typeof value !== 'string') throw new Error('Expected value')
     if (!flow.answer) throw new Error('No pending prompt for flow')
     flow.answer(value)
-    await flow.writes
     return null
   }),
   cancel: implementAction(CancelAction, async (args, ctx) => {
@@ -324,17 +286,9 @@ export const actions = {
 }
 
 export default function models(host: ExtensionHost) {
-  const live = liveFlows(host)
   const loginChecks = host.resource('models.login-checks', newLoginChecks)
   host.onOpen(async () => {
-    await host.harness().commit(async (tx) => {
-      const { flows } = await tx.doc(Logins, ROOT_CONVERSATION_ID)
-      for (const [flowId, flow] of Object.entries(flows))
-        if (flow.status === 'running' && !live.has(flowId)) {
-          flow.status = 'cancel'
-          delete flow.prompt
-        }
-    }, context)
+    await host.harness().commit((tx) => tx.retireDoc(RetiredLogins, ROOT_CONVERSATION_ID), context)
   })
   return defineExtension({
     name: 'models',

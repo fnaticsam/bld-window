@@ -19,7 +19,7 @@ import { context } from '../server/harness.ts'
 import { UiState } from '../shared/ui-state.ts'
 import { Metadata } from '../server/metadata.ts'
 import type { ServerEvents } from '../shared/protocol.ts'
-import { Logins } from '../extensions/models/server.ts'
+import { RetiredLogins } from '../extensions/models/server.ts'
 import { fixture, orderedSource, servers } from './server-fixture.ts'
 import { eventHost, notices, temp } from './helpers.ts'
 import { writeSecret } from '../extensions/secrets/store.ts'
@@ -1938,37 +1938,36 @@ export const actions = { value: async () => 'ok' }`,
     const stream = await attach(server, { docs: ['models.login'] })
     const action = (name: string, args: unknown, conversationId = 1) =>
       post(server, `/api/extensions/models/actions/${name}`, { args, conversationId })
-    const flows = async () =>
-      (await server.harness.snapshot(Logins, 1 as ConversationId, context))?.flows ?? {}
+    const flow = async (flowId: string) => (await action('flow', { flowId })).data.result
     const login = async (conversationId = 1) => {
       const response = await action('login', { provider: 'stub', type: 'api_key' }, conversationId)
       expect(response.status).toBe(200)
       const flowId = String(response.data.result.flowId)
-      await until(async () => (await flows())[flowId]?.prompt?.type === 'secret')
+      await until(async () => (await flow(flowId)).prompt?.type === 'secret')
       return flowId
     }
     const first = await login()
     expect((await action('answer', { flowId: first, value: 'not-a-real-credential' })).status).toBe(
       200,
     )
-    await until(async () => (await flows())[first].status === 'complete')
+    await until(async () => (await flow(first)).status === 'complete')
     expect(answered).toBe('not-a-real-credential')
-    expect((await flows())[first]).toEqual({
+    expect(await flow(first)).toEqual({
       provider: 'stub',
       type: 'api_key',
       status: 'complete',
-      events: [{ type: 'info', message: 'Stub login' }],
+      prompts: 1,
+      events: [],
     })
     const blank = await login()
     expect((await action('answer', { flowId: blank, value: '' })).status).toBe(200)
-    await until(async () => (await flows())[blank].status === 'complete')
+    await until(async () => (await flow(blank)).status === 'complete')
     expect(answered).toBe('')
-    // Logins are machine-wide: a flow started from any conversation lives on the root.
     const other = Number((await post(server, '/api/conversations', {})).data.id)
     const second = await login(other)
     expect((await action('cancel', { flowId: second })).status).toBe(200)
-    await until(async () => (await flows())[second].status === 'cancel')
-    expect((await flows())[second].prompt).toBeUndefined()
+    await until(async () => (await flow(second)).status === 'cancel')
+    expect((await flow(second)).prompt).toBeUndefined()
     expect((await action('answer', { flowId: second, value: 'late-credential' })).data).toEqual({
       error: 'Unknown login flow',
       rev: expect.any(Number),
@@ -1985,33 +1984,18 @@ export const actions = { value: async () => 'ok' }`,
     const trace = JSON.stringify(server.extensions.trace.query({ limit: 1000 }))
     expect(trace).not.toContain('not-a-real-credential')
     expect(trace).not.toContain('late-credential')
-    expect(
-      stream.events.some(
-        (event) =>
-          event.name === 'docOps' && (event.data as ServerEvents['docOps']).kind === 'models.login',
-      ),
-    ).toBe(true)
-    expect(JSON.stringify(stream.events)).not.toContain('not-a-real-credential')
-    expect(JSON.stringify(await flows())).not.toContain('not-a-real-credential')
+    expect(JSON.stringify(stream.events)).not.toMatch(new RegExp(`Stub login|Enter key|${first}`))
     await stream.close()
-    // A flow that dies with its process reads cancelled on the next start.
     await server.harness.commit(async (tx) => {
-      ;(await tx.doc(Logins, 1 as ConversationId)).flows.dead = {
-        provider: 'stub',
-        type: 'api_key',
-        status: 'running',
-        prompt: { type: 'secret', message: 'Enter key' },
-        events: [],
-      }
+      ;(await tx.doc(RetiredLogins, 1 as ConversationId)).flows.old = { events: ['old-code'] }
     }, context)
     await server.vite.watcher.close()
     await server.close()
     servers.splice(servers.indexOf(server), 1)
     const reopened = await createServer(options)
     servers.push(reopened)
-    expect(
-      (await reopened.harness.snapshot(Logins, 1 as ConversationId, context))?.flows.dead,
-    ).toEqual({ provider: 'stub', type: 'api_key', status: 'cancel', events: [] })
+    const left = await reopened.harness.snapshot(RetiredLogins, 1 as ConversationId, context)
+    expect(left).toBeUndefined()
   })
 
   it('returns distinct actionable errors for unknown, disabled, failed, web-only and misspelled extension actions', async () => {

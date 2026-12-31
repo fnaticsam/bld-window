@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { ActionContext } from '../../../server/actions.ts'
 import { actions } from '../server.ts'
 
@@ -29,7 +29,7 @@ it.each(['default', 'spare'])(
         await finish.promise
       },
     }
-    const live = new Map()
+    const kept: Record<string, unknown> = {}
     const ctx = {
       by: { source: 'person' },
       writer: { login: 'owner' },
@@ -46,7 +46,8 @@ it.each(['default', 'spare'])(
           }),
           changed: changed.resolve,
         },
-        resource: () => live,
+        resource: (key: string, create: () => unknown) => (kept[key] ??= create()),
+        onClose: () => undefined,
         harness: () => ({ commit: async (run: (value: unknown) => unknown) => run(tx) }),
         emit: () => undefined,
       },
@@ -59,24 +60,15 @@ it.each(['default', 'spare'])(
     const other = { ...ctx, by: { source: 'agent' as const } }
     await expect(actions.login(args, other)).rejects.toThrow(/owner/)
     await expect(actions.logout({ provider: args.provider }, other)).rejects.toThrow(/owner/)
-    const broken = {
-      ...ctx,
-      host: {
-        ...ctx.host,
-        harness: () => ({
-          commit: async () => {
-            throw new Error('test failure')
-          },
-        }),
-      },
-    } as unknown as ActionContext
-    await expect(actions.login(args, broken)).rejects.toThrow('test failure')
+    vi.spyOn(runtime, 'getProvider').mockReturnValueOnce({ auth: {} } as never)
+    await expect(actions.login(args, ctx)).rejects.toThrow('Unsupported')
     expect(events.splice(0)).toEqual(profile === 'default' ? [] : ['settle', 'release'])
     const pending = actions.login(args, ctx)
     await expect(actions.login(args, ctx)).rejects.toThrow(/existing/)
     const result = await pending
     expect(result.code).toEqual(code)
-    expect(JSON.stringify(doc)).not.toContain(code.userCode)
+    const shown = actions.flow({ flowId: result.flowId }, ctx)
+    expect(shown).toMatchObject({ status: 'running', events: [] })
     await expect(actions.cancel({ flowId: result.flowId }, other)).rejects.toThrow(/owner/)
     await expect(actions.answer({ flowId: result.flowId, value: 'answer' }, other)).rejects.toThrow(
       /owner/,

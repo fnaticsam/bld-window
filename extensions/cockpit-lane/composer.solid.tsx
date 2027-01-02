@@ -38,6 +38,7 @@ type Draft = ReturnType<typeof useDraft>
 const waits: Record<Session['lead'], string> = {
   claude: 'Queued until its next step',
   codex: 'Queued until this turn ends',
+  gemini: 'Write in Gemini itself.',
   ultimate: 'Queued',
 }
 const receipts: Record<Outgoing['state'], string> = {
@@ -417,7 +418,7 @@ export function Composer(props: {
   const mayWaitUnseen = () => {
     const { lead, busy, freshness } = props.session
     const chat = { lane: props.lane.id, busy, old: isOld(freshness) }
-    return !takesMessages(lead) && laneState(props.lane, false, chat) === 'working'
+    return lead === 'codex' && laneState(props.lane, false, chat) === 'working'
   }
   const [uploading, setUploading] = createSignal(false)
   const [dictating, setDictating] = createSignal(false)

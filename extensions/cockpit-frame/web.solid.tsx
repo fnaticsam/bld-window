@@ -51,7 +51,7 @@ export default defineWebExtension({
       id: 'cockpit',
       title: 'Cockpit',
       icon: PanelsTopLeft,
-      description: 'Work led by Claude Code, Codex and Ultimate, one project at a time',
+      description: 'Work led by Claude Code, Codex, Gemini and Ultimate, one project at a time',
       ownsTopBar: true,
       component: Frame,
     },

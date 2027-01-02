@@ -604,7 +604,7 @@ export type ClosedLane = {
   record: string
   host: string
   name: string
-  lead: 'claude' | 'codex'
+  lead: Exclude<LeadKind, 'ultimate'>
   at: number
   reason: string | null
   mail: boolean

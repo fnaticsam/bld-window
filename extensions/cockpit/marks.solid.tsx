@@ -29,12 +29,17 @@ const marks = {
     'text-(--cockpit-claude)',
   ),
   codex: mark('M4 3h5l3 5.4L15 3h5l-5.2 9L20 21h-5l-3-5.4L9 21H4l5.2-9Z', 'text-(--cockpit-codex)'),
+  gemini: mark(
+    'M21 11v1a9 9 0 1 1-2-5.7l-3.3 2.5a5 5 0 1 0 .7 6.2H12v-4Z',
+    'text-(--cockpit-gemini)',
+  ),
   ultimate: BuildMark,
 }
 
 export const leadNames: Record<LeadKind, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
+  gemini: 'Gemini',
   ultimate: 'Ultimate',
 }
 

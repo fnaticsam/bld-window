@@ -189,7 +189,7 @@ function Chat(
     if (data?.state === 'open' && at !== undefined)
       return lastKnownOf({ ...data, freshness: { state: 'fresh', at } }, readingAgain)
     if (data?.state !== 'unavailable') return data ?? last
-    if (last?.lead === 'codex') return undefined
+    if (last && !takesMessages(last.lead)) return undefined
     return last && lastKnownOf(last, data.reason)
   })
   const laneId = () => {
@@ -436,6 +436,8 @@ function NotShown(props: {
   const where = () => {
     const { lane } = props
     if (!lane?.lead || lane.isGone) return undefined
+    if (lane.lead === 'gemini' && lane.state === 'waiting')
+      return 'Gemini is waiting for permission. Answer in Gemini itself.'
     const over = lane.state === 'offline'
     return `${over ? 'It ran' : 'It is running'} in ${leadNames[lane.lead]} on ${lane.host}.`
   }
@@ -482,6 +484,8 @@ function ChatBar(props: {
 }) {
   const status = () => {
     if (props.worker) return props.old ? lastKnown : workerStatus(props.worker)
+    if (props.lane?.lead === 'gemini' && props.state === 'asks')
+      return { ...laneStatus('asks'), word: 'Permission in Gemini' }
     return props.does ?? (props.state && laneStatus(props.state))
   }
   const runs = () => {
@@ -664,7 +668,7 @@ function OpenChat(props: {
     () => props.session,
     (latest) => {
       setLoaded((known) => {
-        if (known.session !== latest.session) setChangedAt(Date.now())
+        if (latest.lead !== 'gemini' && known.session !== latest.session) setChangedAt(Date.now())
         return withLatest(known, latest)
       })
     },
@@ -821,7 +825,7 @@ function OpenChat(props: {
           takesForwards: props.session.takesForwards,
         }}
         now={now()}
-        onSendOn={props.onSendOn}
+        onSendOn={props.session.lead === 'gemini' ? undefined : props.onSendOn}
         text={own.text}
       />
     ),

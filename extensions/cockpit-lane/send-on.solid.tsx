@@ -56,7 +56,7 @@ export function MessageButtons(props: {
   class?: string
   here: Here
   now: number
-  onSendOn: (message: SendingOn) => void
+  onSendOn?: (message: SendingOn) => void
 }) {
   const { copied, copy } = useCopy()
   const isMine = () => props.entry.kind === 'pi.user'
@@ -94,23 +94,25 @@ export function MessageButtons(props: {
               <Check class="text-success" />
             </Show>
           </Button>
-          <Button
-            aria-label={`Send message #${props.entry.id} to another lane`}
-            class={icon}
-            onClick={() =>
-              props.onSendOn({
-                here: props.here,
-                text: props.text,
-                mine: isMine(),
-                pictures: picturesOf(props.entry),
-              })
-            }
-            size={null}
-            title="Send to another lane"
-            variant={null}
-          >
-            <Forward />
-          </Button>
+          <Show when={props.onSendOn}>
+            <Button
+              aria-label={`Send message #${props.entry.id} to another lane`}
+              class={icon}
+              onClick={() =>
+                props.onSendOn?.({
+                  here: props.here,
+                  text: props.text,
+                  mine: isMine(),
+                  pictures: picturesOf(props.entry),
+                })
+              }
+              size={null}
+              title="Send to another lane"
+              variant={null}
+            >
+              <Forward />
+            </Button>
+          </Show>
         </div>
       </div>
     </Show>

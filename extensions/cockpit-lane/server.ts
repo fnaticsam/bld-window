@@ -36,6 +36,7 @@ import { turns } from './turns.ts'
 import { watchedBy } from '../../lib/transcribe.ts'
 import { attachedFiles, filesOf, picturesOf } from './attach.ts'
 import type { FarRun } from './attach-far.ts'
+import { readGemini } from './gemini.ts'
 import { lastMessage, readPage } from './chat.ts'
 import { pictureInFile, pictureInUltimate, pictureSent, pictureShown } from './chat-picture.ts'
 import type { Range } from './files.ts'
@@ -46,7 +47,7 @@ import {
   takesMessages,
   tooLong,
   tooLongToForward,
-  writeInCodex,
+  writeInTerminal,
 } from './messages.shared.ts'
 import { chatLane, chatNamed } from '../../lib/chat-lane.shared.ts'
 import { cut, cutDeep, objectsOf } from './records.ts'
@@ -496,6 +497,16 @@ async function whereItIs(
 }
 
 async function startLane(ctx: ActionContext, args: Record<string, unknown>): Promise<Started> {
+  if (args.agent === 'gemini')
+    return {
+      state: 'refused',
+      code: 'terminal_only',
+      reason: 'Start a Gemini lane in your terminal.',
+      left: null,
+      again: false,
+      open: null,
+      request: null,
+    }
   const lane = laneToStart(args)
   const check = args.check === true
   const taken = check ? undefined : await takenBy(ctx, lane)
@@ -532,6 +543,7 @@ async function takesForwardsIn(
   place: string,
   { lead }: Pick<ServerLane, 'lead'>,
 ) {
+  if (lead === 'gemini') return false
   const kind = lead === 'ultimate' ? 'ultimate' : 'terminal'
   if (!(await host.need(LaneMessagesApi).carries(place, kind))) return false
   const terminal = await terminalsOf(host)
@@ -539,7 +551,7 @@ async function takesForwardsIn(
 }
 
 function neverHere({ lane, worker }: Asked): Sending | undefined {
-  if (!takesMessages(lane.lead)) return { state: 'unavailable', reason: writeInCodex }
+  if (!takesMessages(lane.lead)) return { state: 'unavailable', reason: writeInTerminal(lane) }
   if (worker !== undefined)
     return { state: 'unavailable', reason: 'This worker takes messages through its lane.' }
   if (lane.state === 'offline')
@@ -666,11 +678,17 @@ export function laneActions(sources: Sources) {
   }
 
   function terminalReader(host: ExtensionHost, { lane, worker }: Asked, live?: true) {
+    const here = isHere(lane.host, sources.hostname())
     const worked = lane.workers?.find((item) => item.id === worker)
     if (lane.lead === 'codex' && worker !== undefined && worked?.kind !== 'codex-agent')
       return unavailable(missing.worker)
-    if (lane.lead === 'codex' && lane.state === 'offline')
+    if (!takesMessages(lane.lead) && lane.state === 'offline')
       return unavailable('This lane has ended.')
+    if (lane.lead === 'gemini') {
+      if (!here) return unavailable('Open this Gemini lane on its own computer.')
+      if (worker !== undefined) return unavailable(missing.worker)
+      return { state: 'reader', lead: 'gemini', here, worked, ended: undefined } as const
+    }
     if (lane.lead === 'codex' && !worker && !lane.thread) return unavailable(missing.thread)
     const lead = worked?.kind === 'codex-agent' ? 'codex' : lane.lead
     if (lead !== 'claude' && lead !== 'codex')
@@ -687,7 +705,6 @@ export function laneActions(sources: Sources) {
         : {}),
     }
     const local = localSessions({ home: host.userHome, processes: sources.processes() })(target)
-    const here = isHere(lane.host, sources.hostname())
     const read = async (range: Range) =>
       here
         ? await local(range)
@@ -712,9 +729,12 @@ export function laneActions(sources: Sources) {
     const { lane, worker, hostFreshness } = asked
     const reader = terminalReader(host, asked, live)
     if (reader.state === 'unavailable') return reader
-    const { read, lead, here, worked, ended } = reader
+    const { lead, here, worked, ended } = reader
     const assignment = worker === undefined ? {} : { assignment: lane.name }
-    const got = await readPage(lead, read, { before, isFar: !here, ...assignment })
+    const got =
+      lead === 'gemini'
+        ? await readGemini(host.userHome, lane.gemini, before)
+        : await readPage(lead, reader.read, { before, isFar: !here, ...assignment })
     if (got.state === 'unavailable') {
       const hasEnded = got.noSession && lane.state === 'offline' && hostFreshness?.state === 'fresh'
       return unavailable(hasEnded ? await endedWords(host, lane) : got.reason)
@@ -726,7 +746,7 @@ export function laneActions(sources: Sources) {
       }
     const { answers, line, entries, skipped, asking } = got.page
     if (worker === undefined && lane.ended === null) {
-      if (lead !== 'codex') await host.need(CockpitApi).seen(place, lane.id, got.identity)
+      if (takesMessages(lead)) await host.need(CockpitApi).seen(place, lane.id, got.identity)
       host.need(CockpitApi).answered(place, lane.id, got.identity, answers, line)
     }
     const session = sessionHash(asked, got.identity)
@@ -735,17 +755,17 @@ export function laneActions(sources: Sources) {
     const saidBefore =
       got.said ??
       (here && lead === 'codex' && onlySteps
-        ? await lastMessage(read, { before: Number(got.page.before), ...assignment })
+        ? await lastMessage(reader.read, { before: Number(got.page.before), ...assignment })
         : undefined)
     const said = onlySteps ? saidBefore : undefined
     const freshness: Freshness =
-      got.staleSince !== undefined
+      'staleSince' in got && got.staleSince !== undefined
         ? {
             state: 'stale',
             at: got.staleSince,
             reason: got.reason ?? `${lane.host} did not answer.`,
           }
-        : lead === 'codex' && hostFreshness?.state === 'stale'
+        : !takesMessages(lead) && hostFreshness?.state === 'stale'
           ? hostFreshness
           : { state: 'fresh', at: firstRead(session, entries) }
     return {
@@ -787,7 +807,7 @@ export function laneActions(sources: Sources) {
       busy:
         worker !== undefined
           ? worked?.state === 'working'
-          : lead === 'codex' && lane.state === 'unknown'
+          : !takesMessages(lead) && lane.state === 'unknown'
             ? null
             : (got.busy ?? got.page.busy ?? lane.state === 'working'),
     } satisfies Chat
@@ -838,6 +858,7 @@ export function laneActions(sources: Sources) {
     }
     const reader = terminalReader(ctx.host, asked)
     if (reader.state === 'unavailable') return reader
+    if (reader.lead === 'gemini') return unavailable('Open attachments in Gemini itself.')
     const got = await pictureInFile(reader.read, from, { isFar: !reader.here })
     if (got.state === 'failed') return unavailable(got.reason)
     if (got.state !== 'read') return got
@@ -891,6 +912,7 @@ export function laneActions(sources: Sources) {
     const { place, lane, worker } = from
     const asked = await findLane(ctx, { place, lane, worker })
     if (asked.state === 'unavailable') return unread(asked.reason)
+    if (asked.lane.lead === 'gemini') return refused('Copy the words from Gemini yourself.')
     if (asked.lane.lead === 'ultimate') {
       const known = await ultimateLead(ctx, place, asked)
       return 'state' in known
@@ -1583,7 +1605,7 @@ export function laneActions(sources: Sources) {
       })
       const target = await findLane(ctx, named)
       if (target.state !== 'unavailable' && !takesMessages(target.lane.lead))
-        return { state: 'refused', reason: writeInCodex }
+        return { state: 'refused', reason: writeInTerminal(target.lane) }
       let isRepeated = true
       const deliver = async (claimNow: () => Promise<Receipt | undefined>): Promise<Receipt> => {
         isRepeated = false

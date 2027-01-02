@@ -3,7 +3,7 @@ import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { Harness } from '@earendil-works/pi-durable'
 import { checkpointEvery } from '../../shared/checkpoint.ts'
 import type { PlaceSetting, ServerLane } from './api.ts'
-import { shownLane } from '../../lib/lane-name.shared.ts'
+import { shownLane, takesMessages } from '../../lib/lane-name.shared.ts'
 import type { Freshness, LeadKind, MainLead } from './refs.ts'
 
 export type Chosen = {
@@ -100,7 +100,7 @@ export function withMain(
   const over = main.state === 'offline'
   const { closable: _never, ...kept } = main
   const shown =
-    over && kept.lead !== 'codex' && chosen.lead !== 'codex'
+    over && takesMessages(kept.lead) && takesMessages(chosen.lead)
       ? { ...kept, ended: chosen.session }
       : kept
   return {

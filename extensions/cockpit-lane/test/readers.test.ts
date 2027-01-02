@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { lastMessage, readPage } from '../chat.ts'
 import { lineOf } from '../line.ts'
 import { mapClaude } from '../claude.ts'
+import { mapGemini } from '../gemini.ts'
 import { mapCodex } from '../codex.ts'
 import { linesOf, rangeIn } from '../files.ts'
 import { mapUltimate } from '../ultimate.ts'
@@ -428,4 +429,19 @@ it('says in its place that a record is too large', async () => {
   expect(await readPage('codex', read, {})).toMatchObject({
     page: { entries: [{ data: { label: 'It is too large to show here.' } }] },
   })
+})
+
+it('replays Gemini edits and rewinds up to a broken last line', async () => {
+  const text = jsonl(
+    { sessionId: 'chat' },
+    { type: 'user', id: 'x', content: [{ text: '<session_context>\nhidden' }] },
+    { type: 'user', id: 'a', content: 'Hi' },
+    { type: 'user', id: 'y', content: [{ functionResponse: { response: { output: 'z' } } }] },
+    { type: 'gemini', id: 'b', content: 'Old' },
+    { $patch: { id: 'b', content: [{ text: 'New' }] } },
+    { type: 'user', id: 'c', content: 'Undo' },
+    { $rewindTo: 'c' },
+  )
+  const chat = await mapGemini([...text.split('\n'), '{"type":'], 'chat')
+  expect(shown({ ...chat!.page, startsAt: 0 })).toEqual(['pi.user Hi', 'pi.assistant New'])
 })

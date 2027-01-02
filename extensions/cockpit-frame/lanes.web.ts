@@ -58,6 +58,8 @@ export type Wait = { lead?: string; ask?: Ask; text?: string; at?: number }
 
 type Asked = (typeof AsksAction)['result']
 export function waitOf(lane: Lane, now: number, open: Ask[] = [], read?: Asked): Wait {
+  if (lane.lead === 'gemini' && lane.state === 'waiting')
+    return { lead: 'Answer the permission request in Gemini' }
   const isLate = (at = now) => now - at > MINUTE
   const isOld = !read || (read.freshness.state === 'stale' && isLate(read.freshness.at))
   const isIts = (of: Partial<Ask>) => of.laneId === lane.id && of.place === lane.place
@@ -86,10 +88,11 @@ const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
 export function stateText(
-  { lastActivity }: Pick<Lane, 'lastActivity'>,
+  { lastActivity, lead }: Pick<Lane, 'lastActivity'> & Partial<Pick<Lane, 'lead'>>,
   state: LaneState,
   now: number,
 ) {
+  if (state === 'asks' && lead === 'gemini') return 'waiting for permission in Gemini'
   const quietFor = lastActivity === null ? 0 : now - lastActivity
   if (state !== 'idle' || quietFor < MINUTE) return state
   return `idle ${quietFor < DAY ? formatAgo(now - quietFor, now) : `${Math.floor(quietFor / DAY)}d`}`

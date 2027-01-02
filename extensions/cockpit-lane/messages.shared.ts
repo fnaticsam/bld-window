@@ -1,9 +1,15 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
-import type { LeadKind } from '../cockpit/refs.ts'
+import type { Lane } from '../cockpit/refs.ts'
 import { NoteEntry } from './refs.ts'
 
-export const writeInCodex = 'Write to this lane in Codex itself.'
-export const takesMessages = (lead: LeadKind | null) => lead !== 'codex'
+export { takesMessages } from '../../lib/lane-name.shared.ts'
+
+export const writeInTerminal = ({ lead, state }: Pick<Lane, 'lead' | 'state'>) =>
+  lead !== 'gemini'
+    ? 'Write to this lane in Codex itself.'
+    : state === 'waiting'
+      ? 'Gemini is waiting for permission. Answer in Gemini itself.'
+      : 'Write to this lane in Gemini itself.'
 
 const longestMessage = 16 * 1024
 export const tooLong = (text: string) =>

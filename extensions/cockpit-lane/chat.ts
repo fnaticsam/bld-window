@@ -13,7 +13,7 @@ const longRead = 2 * 1024 * 1024
 const longestRead = 8 * 1024 * 1024
 const fewEntries = 20
 const fewestEntries = 5
-const mostEntries = 100
+export const mostEntries = 100
 
 const tooLarge = 'It is too large to show here.'
 
@@ -41,7 +41,7 @@ function mapSlice(
   return { lines, mapped: isAllLeftOut ? map(false) : mapped }
 }
 
-function lastPage(lines: Line[], mapped: Mapped, sliceStart: number) {
+export function lastPage(lines: Pick<Line, 'at'>[], mapped: Mapped, sliceStart: number) {
   const { entries, startsAt = sliceStart } = mapped
   const cutAt = entries.length > mostEntries ? entries[entries.length - mostEntries].id : undefined
   const start = cutAt === undefined ? startsAt : lines.findLast((line) => line.at < cutAt)!.at

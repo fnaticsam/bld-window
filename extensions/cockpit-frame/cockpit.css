@@ -29,6 +29,7 @@
   --sidebar: #f0e8e3;
   --cockpit-claude: #c1542e;
   --cockpit-codex: #296bcc;
+  --cockpit-gemini: light-dark(#087774, #60d4c9);
   --cockpit-ultimate: #7341ce;
   --cockpit-build: #b9a0f2;
   --cockpit-claude-1: #c1542e;

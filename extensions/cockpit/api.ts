@@ -31,6 +31,7 @@ export type ServerLane = Lane & {
   ended: string | null
   claudeLink?: string
   claudeSession?: string
+  gemini?: { session: string; path: string }
   isSessionUnsure?: true
   pid?: number
   silent?: Silence

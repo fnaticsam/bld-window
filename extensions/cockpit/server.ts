@@ -74,6 +74,7 @@ const forBrowser = ({
   isSessionUnsure: _isSessionUnsure,
   pid: _pid,
   thread: _thread,
+  gemini: _gemini,
   port: _port,
   ended: _ended,
   silent: _silent,

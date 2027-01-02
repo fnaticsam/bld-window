@@ -1,3 +1,4 @@
+import { takesMessages } from '../../lib/lane-name.shared.ts'
 import { cell } from '../../lib/cell.web.ts'
 import type { Freshness, Lane } from './refs.ts'
 
@@ -32,8 +33,9 @@ export function laneState(
   const live = chat?.lane === lane.id ? chat : undefined
   if (lane.questions) return 'asks'
   if (lane.state === 'offline') return 'ended'
-  if (live?.old || (feedOld && (!live || lane.lead === 'codex'))) return 'last known'
-  if (lane.lead === 'codex' && lane.state === 'unknown') return 'unknown'
+  if (live?.old || (feedOld && (!live || !takesMessages(lane.lead)))) return 'last known'
+  if (!takesMessages(lane.lead) && lane.state === 'unknown') return 'unknown'
+  if (lane.lead === 'gemini' && lane.state === 'waiting') return 'asks'
   if (live?.asks) return 'asks'
   if (live?.busy) return 'working'
   if (lane.state === 'waiting') return 'asks'

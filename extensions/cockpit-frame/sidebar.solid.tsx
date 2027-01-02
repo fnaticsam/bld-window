@@ -246,6 +246,7 @@ function LaneRow(props: {
   const workers = createMemo(() => shownWorkers(props.lane, props.old && viewport() === 'phone'))
   const folds = () => news().length > 0 || !!workers()?.length
   const waits = () => {
+    if (props.state === 'asks' && props.lane.lead === 'gemini') return 'Permission in Gemini'
     if (props.state === 'needs a reply') return 'Needs a reply'
     return props.state === 'asks' && !props.count ? 'Waiting for you' : undefined
   }

@@ -2,7 +2,7 @@
 import { actionRef } from '../../shared/extension-api.ts'
 
 /** What leads a session. No kind is a default: each is shown by its own name. */
-export type LeadKind = 'claude' | 'codex' | 'ultimate'
+export type LeadKind = 'claude' | 'codex' | 'gemini' | 'ultimate'
 
 /**
  * A project or a tool the cockpit can show, from settings. `docs` and `design` say whether it has those pages: both need

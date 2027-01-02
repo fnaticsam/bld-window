@@ -1,3 +1,5 @@
+export const takesMessages = (lead: string | null) => lead !== 'codex' && lead !== 'gemini'
+
 export const laneName = (name: string) => name.replace(/^lane-(?=.)/, '')
 
 export const shownLane = ({ lane, label }: { lane: string; label?: string }) =>

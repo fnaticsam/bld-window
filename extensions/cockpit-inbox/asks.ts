@@ -1,3 +1,4 @@
+import { takesMessages } from '../../lib/lane-name.shared.ts'
 import { inProcess } from '../../lib/errors.shared.ts'
 import { hideSecrets } from '../../lib/hide-secrets.shared.ts'
 import type { PlaceSetting, ServerLane } from '../cockpit/api.ts'
@@ -122,8 +123,8 @@ function mailboxes(ask: LedgerAsk, places: Places) {
       .toSorted((a, b) => Number(isOver(b.lane)) - Number(isOver(a.lane)))
       .map(({ place, lane: { id, lead, label } }) => [id, { place, lead, label }] as const),
   )
-  if ([...matches.values()].some(({ lead }) => lead !== 'codex'))
-    for (const [id, match] of matches) if (match.lead === 'codex') matches.delete(id)
+  if ([...matches.values()].some(({ lead }) => takesMessages(lead)))
+    for (const [id, match] of matches) if (!takesMessages(match.lead)) matches.delete(id)
   const leads = new Set([...matches.values()].map(({ lead }) => lead))
   const lead = leads.size === 1 ? [...leads][0] : null
   return { matches, lead }
@@ -132,7 +133,7 @@ function mailboxes(ask: LedgerAsk, places: Places) {
 export function placed(card: LedgerAsk, places: Places): Ask {
   const { tmux: _tmux, askedBy: _askedBy, ...ask } = card
   const { matches, lead } = mailboxes(card, places)
-  if (lead === 'codex')
+  if (matches.size && [...matches.values()].every((match) => !takesMessages(match.lead)))
     return withoutSecrets({ ...ask, place: null, lead: null, delivery: 'terminal', revision: null })
   if (matches.size === 1) {
     const [[laneId, { place, label }]] = matches

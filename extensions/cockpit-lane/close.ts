@@ -31,7 +31,7 @@ function closedLane(row: unknown): ClosedLane & { project: string | null } {
   if (
     !isObject(row) ||
     typeof name !== 'string' ||
-    (agent !== 'claude' && agent !== 'codex') ||
+    (agent !== 'claude' && agent !== 'codex' && agent !== 'gemini') ||
     Number.isNaN(closedAt) ||
     (reason !== null && typeof reason !== 'string') ||
     typeof mail !== 'boolean'

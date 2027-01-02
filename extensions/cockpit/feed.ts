@@ -11,7 +11,10 @@ import { otherLook, otherPlace, placeOf } from '../../lib/place-of.shared.ts'
 import type { PlaceSetting, ServerLane } from './api.ts'
 import type { Deaf, Freshness, Lane, LeadKind, PullRequest, Silence, Worker } from './refs.ts'
 
-type Private = Pick<ServerLane, 'tmux' | 'thread' | 'claudeSession' | 'claudeLink' | 'pid'>
+type Private = Pick<
+  ServerLane,
+  'tmux' | 'thread' | 'gemini' | 'claudeSession' | 'claudeLink' | 'pid'
+>
 type FeedLane = Omit<ServerLane, 'place'> & { project: string | null; repo?: string }
 export type Feed = { hosts: { host: string; freshness: Freshness }[]; lanes: FeedLane[] }
 
@@ -52,7 +55,12 @@ const hostOf = (value: JsonValue | undefined) =>
 const idOf = (value: JsonValue | undefined) =>
   required(matching(value, /^[A-Za-z0-9:_-]{1,128}$/), 'id')
 
-const leads: Record<string, LeadKind> = { claude: 'claude', codex: 'codex', ultimate: 'ultimate' }
+const leads: Record<string, LeadKind> = {
+  claude: 'claude',
+  codex: 'codex',
+  gemini: 'gemini',
+  ultimate: 'ultimate',
+}
 const laneStates: Record<string, Lane['state']> = {
   working: 'working',
   waiting: 'waiting',
@@ -121,10 +129,14 @@ function privateFields(row: JsonObject): Private {
   const session = matching(row.session, /^[A-Za-z0-9._-]{1,64}$/)
   const claudeLink = matching(row.rc, /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]{1,64}$/)
   const claudeSession = row.agent === 'claude' && matching(row.session_id, uuid)?.toLowerCase()
+  const gemini = row.agent === 'gemini' && matching(row.session_id, uuid)?.toLowerCase()
   const { pid } = row
   return {
     ...(typeof pid === 'number' && Number.isSafeInteger(pid) && pid > 1 ? { pid } : {}),
     ...(claudeLink ? { claudeLink } : {}),
+    ...(gemini && typeof row.chat_file === 'string'
+      ? { gemini: { session: gemini, path: row.chat_file } }
+      : {}),
     ...(claudeSession ? { claudeSession } : {}),
     tmux: socket && session ? { socket, session } : null,
     thread: row.agent === 'codex' ? (matching(row.thread_id, uuid)?.toLowerCase() ?? null) : null,
@@ -199,8 +211,9 @@ export function parseFeed(output: string, now: number, confirmed = new Map<strin
       row.workers === undefined || row.workers === null
         ? undefined
         : fields(row.workers, 'worker counts')
-    const own = workers.get(id)
-    const workersComplete = counts?.status === 'complete'
+    const gemini = row.agent === 'gemini'
+    const own = gemini ? [] : workers.get(id)
+    const workersComplete = gemini || counts?.status === 'complete'
     const silent = fresh.has(host) ? silenceOf(row, now) : undefined
     const deaf = fresh.has(host) ? deafOf(row) : undefined
     return {
@@ -213,11 +226,12 @@ export function parseFeed(output: string, now: number, confirmed = new Map<strin
       state: pick(laneStates, row.state) ?? 'unknown',
       task: shown(row.task, 240),
       lastActivity: time(row.last_activity),
-      questions: countOf(row.questions),
+      questions: gemini ? null : countOf(row.questions),
       prs: pullRequests(row.prs),
       workers: own ?? (workersComplete ? [] : null),
       workersComplete,
-      workersOlder: countOf(counts?.older),
+      workersOlder: gemini ? null : countOf(counts?.older),
+      ...(gemini && known?.gemini ? { gemini: known.gemini } : {}),
       ...(known?.claudeLink ? { claudeLink: known.claudeLink } : {}),
       ...(known?.claudeSession ? { claudeSession: known.claudeSession } : {}),
       ...(known?.pid ? { pid: known.pid } : {}),
@@ -225,7 +239,12 @@ export function parseFeed(output: string, now: number, confirmed = new Map<strin
       thread: known?.thread ?? null,
       port: null,
       ended: null,
-      ...(row.held === null && known?.tmux && fresh.has(host) ? { closable: true } : {}),
+      ...(row.held === null &&
+      known?.tmux &&
+      fresh.has(host) &&
+      (!gemini || isHere(host, hostname()))
+        ? { closable: true }
+        : {}),
       ...(silent ? { silent } : {}),
       ...(deaf ? { deaf } : {}),
     }

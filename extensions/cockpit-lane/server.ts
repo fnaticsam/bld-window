@@ -45,6 +45,7 @@ import {
   answersIn,
   isMessage,
   takesMessages,
+  takesNotes,
   tooLong,
   tooLongToForward,
   writeInTerminal,
@@ -551,7 +552,7 @@ async function takesForwardsIn(
 }
 
 function neverHere({ lane, worker }: Asked): Sending | undefined {
-  if (!takesMessages(lane.lead)) return { state: 'unavailable', reason: writeInTerminal(lane) }
+  if (!takesNotes(lane.lead)) return { state: 'unavailable', reason: writeInTerminal }
   if (worker !== undefined)
     return { state: 'unavailable', reason: 'This worker takes messages through its lane.' }
   if (lane.state === 'offline')
@@ -559,6 +560,13 @@ function neverHere({ lane, worker }: Asked): Sending | undefined {
       state: 'unavailable',
       reason: 'This lane has ended. Its conversation stays here.',
       ended: true,
+    }
+  if (lane.lead === 'gemini' && !lane.gemini)
+    return {
+      state: 'unavailable',
+      reason: lane.thread
+        ? 'Write to this lane in Gemini on its own computer.'
+        : 'This lane takes messages once a chat has started in Gemini.',
     }
   return undefined
 }
@@ -878,6 +886,7 @@ export function laneActions(sources: Sources) {
       receipt: { state: 'refused' as const, reason },
       unclaimed,
     })
+    if (needs && asked.lane.lead === 'gemini') return refused(noApprovalsHere)
     const chat = await terminalChat(ctx, place, asked, { live: true })
     if (chat.state === 'unavailable') return refused(chat.reason)
     if (chat.freshness.state !== 'fresh') {
@@ -1602,8 +1611,8 @@ export function laneActions(sources: Sources) {
         reason: messageOf(error),
       })
       const target = await findLane(ctx, named)
-      if (target.state !== 'unavailable' && !takesMessages(target.lane.lead))
-        return { state: 'refused', reason: writeInTerminal(target.lane) }
+      if (target.state !== 'unavailable' && !takesNotes(target.lane.lead))
+        return { state: 'refused', reason: writeInTerminal }
       let isRepeated = true
       const deliver = async (claimNow: () => Promise<Receipt | undefined>): Promise<Receipt> => {
         isRepeated = false
@@ -1611,6 +1620,8 @@ export function laneActions(sources: Sources) {
         if (asked.state === 'unavailable') return { state: 'refused', reason: asked.reason }
         const sending = await sendingOf(ctx, asked)
         if (sending.state !== 'ready') return { state: 'refused', reason: sending.reason }
+        if (asked.lane.lead === 'gemini' && (needs || proof || forwarded))
+          return { state: 'refused', reason: 'Send a note only. Give permission in Gemini itself.' }
         if (thread && asked.lane.id !== `ultimate:${named.place}`)
           return {
             state: 'refused',

@@ -17,6 +17,7 @@ import type { Block, Json } from './records.ts'
 import type { Range } from './files.ts'
 import type { RemoteRead } from './remote.ts'
 import { isUuid, unavailable } from './sessions.ts'
+import { isBroughtByBld } from './wrapped.ts'
 
 function words(value: unknown): string {
   if (typeof value === 'string') return value
@@ -65,11 +66,26 @@ const isOwn = ({ content }: Json) =>
 
 const time = (value: unknown) => Date.parse(stringOf(value) ?? '') || 0
 
+const broughtWithPrompt = /\s*<hook_context>(\[bld message [\s\S]*)<\/hook_context>$/
+const unescaped = (text: string) => text.replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+
+const handover = 'Agent execution blocked: [bld message '
+const falseFailure = 'This request failed. Press F12'
+const isHandover = (message: Json | undefined) =>
+  message?.type !== 'user' && words(message?.content).startsWith(handover)
+
 function render(writer: ReturnType<typeof entryWriter>, message: Json) {
   const at = time(message.timestamp)
   const text = words(message.displayContent ?? message.content)
   if (message.type === 'user') {
-    if (isOwn(message)) writer.user(text, at)
+    const request = words(message.content)
+    if (isBroughtByBld(request)) writer.note('Brought by bld', { text: request })
+    else if (isOwn(message)) {
+      const brought = broughtWithPrompt.exec(request)?.[1]
+      const prompt = text.replace(broughtWithPrompt, '')
+      if (prompt) writer.user(prompt, at)
+      if (brought) writer.note('Brought by bld', { text: unescaped(brought) })
+    }
   } else if (message.type === 'gemini') {
     const blocks: Block[] = []
     for (const thought of objectsOf(message.thoughts)) {
@@ -136,9 +152,18 @@ export async function mapGemini(
     }
   }
   if (!line) return undefined
+  const shown = [...messages.values()].filter(
+    (message, at, all) =>
+      !isHandover(message) &&
+      !(
+        message.type === 'info' &&
+        words(message.content).startsWith(falseFailure) &&
+        isHandover(all[at - 1])
+      ),
+  )
   const records = []
   let offset = 0
-  for (const message of messages.values()) {
+  for (const message of shown) {
     if (offset >= before) break
     records.push({ at: offset, message })
     offset += 1 + objectsOf(message.toolCalls).length

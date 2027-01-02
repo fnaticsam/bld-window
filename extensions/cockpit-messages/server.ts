@@ -82,7 +82,7 @@ export function hasEnded({ sender, state, created, to }: Message, lanes: Placed[
   )
     return false
   const { lead, claudeSession, thread, state: now } = found.lane
-  const running = claudeSession ?? thread
+  const running = claudeSession ?? thread ?? found.lane.gemini?.session
   return lead !== 'ultimate' && (now === 'offline' || (!!running && running !== to.session))
 }
 
@@ -126,6 +126,7 @@ export function shownIn(
     ...(waits(message) &&
     message.to &&
     servedBy(known, message.to.id) &&
+    find(message.to)?.lane.lead !== 'gemini' &&
     find(message.to)?.lane.state === 'working'
       ? { isNext: true as const }
       : {}),

@@ -57,7 +57,7 @@ import { arrived, finished, useDraft, withReceipts } from './drafts.web.ts'
 import { withOwnerMessages } from './lane-messages.web.ts'
 import { fromLastMessage, hasMessage, withEarlier, withLatest } from './loaded.web.ts'
 import type { Loaded } from './loaded.web.ts'
-import { answersIn, isMessage, takesMessages } from './messages.shared.ts'
+import { answersIn, isMessage, takesMessages, takesNotes } from './messages.shared.ts'
 import { newLine, saidIn, useSeen } from './seen.solid.tsx'
 import { TeamLine } from './team.solid.tsx'
 import { leadNames } from './names.web.ts'
@@ -920,7 +920,7 @@ function OpenChat(props: {
         {(item) => <LandingProgress old={isWorkOld()} submission={item()} />}
       </Show>
       <Show when={!foldsQuestions()}>{questions()}</Show>
-      <Show when={!props.worker && takesMessages(props.session.lead)}>
+      <Show when={!props.worker && takesNotes(props.session.lead)}>
         <Outbox
           draft={draft}
           lane={props.session.lane}

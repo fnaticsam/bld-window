@@ -24,7 +24,7 @@ import { useScans } from '../cockpit-confirm/ui.solid.tsx'
 import { ApproveMessage, AsApproval } from './approval.solid.tsx'
 import { mostFiles } from './attach.shared.ts'
 import { dropRemoved, laneFilesUntil, partsOf } from './attach.web.ts'
-import { takesMessages, tooLong } from './messages.shared.ts'
+import { takesMessages, takesNotes, tooLong } from './messages.shared.ts'
 import { press, pressed, ReceiptEntry } from './drafts.web.ts'
 import type { useDraft, Outgoing } from './drafts.web.ts'
 import { countIn, helpers, leadNames } from './names.web.ts'
@@ -38,7 +38,7 @@ type Draft = ReturnType<typeof useDraft>
 const waits: Record<Session['lead'], string> = {
   claude: 'Queued until its next step',
   codex: 'Queued until this turn ends',
-  gemini: 'Write in Gemini itself.',
+  gemini: 'Queued until the turn ends or the next prompt',
   ultimate: 'Queued',
 }
 const receipts: Record<Outgoing['state'], string> = {
@@ -413,7 +413,11 @@ export function Composer(props: {
   }
   const news = () => (reason() === props.saidAbove ? undefined : reason()) ?? unread()
   const unread = () =>
-    props.session.waits && 'A message still waits here. It goes in with your next one.'
+    props.session.lead === 'gemini'
+      ? props.session.busy
+        ? 'Your message arrives when this turn ends.'
+        : 'Gemini is idle. Your message arrives with your next prompt in its terminal.'
+      : props.session.waits && 'A message still waits here. It goes in with your next one.'
   const canWrite = () => props.session.sending.state !== 'unavailable'
   const mayWaitUnseen = () => {
     const { lead, busy, freshness } = props.session
@@ -427,7 +431,7 @@ export function Composer(props: {
   const [approves, setApproves] = createSignal<Category>()
   const [approving, setApproving] = createSignal<{ item: Outgoing; approves: Category }>()
   const canApprove = () =>
-    props.session.lead !== 'ultimate' && (scans() === 'on' || approves() !== undefined)
+    props.session.lead === 'claude' && (scans() === 'on' || approves() !== undefined)
   const outgoing = (text: string): Outgoing => ({
     key: crypto.randomUUID(),
     session: draft().session ?? props.session.session,
@@ -535,7 +539,7 @@ export function Composer(props: {
           />
         )}
       </Show>
-      <Show when={takesMessages(props.session.lead) && draft().lost}>
+      <Show when={takesNotes(props.session.lead) && draft().lost}>
         {(names) => (
           <p class="mb-2 px-1 text-[0.75rem] break-words text-error" role="alert">
             Not attached: {names().join(', ')}. Attach {names().length === 1 ? 'it' : 'them'} again.
@@ -549,7 +553,7 @@ export function Composer(props: {
           </p>
         )}
       </Show>
-      <Show when={takesMessages(props.session.lead) && (canWrite() || uploading() || dictating())}>
+      <Show when={takesNotes(props.session.lead) && (canWrite() || uploading() || dictating())}>
         <div class={canWrite() || dictating() ? 'contents' : 'hidden'}>
           <LaneBox
             draft={props.draft}

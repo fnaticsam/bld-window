@@ -91,7 +91,7 @@ export function counterOf(
   const start = time(fields(windows.day).startsAt, now)
   const unreadable: Counter['unreadable'] = []
   const skipped: Counter['skipped'] = []
-  const toolOf = (id: 'claude' | 'codex') => {
+  const toolOf = (id: 'claude' | 'codex' | 'gemini') => {
     const tool = fields(data[id])
     const { files, lines } = fields(fields(tool.data).skipped)
     if (amount(files) || amount(lines)) skipped.push(id)
@@ -101,9 +101,15 @@ export function counterOf(
     if (tool.state === 'missing' && used.some(({ sums }) => sums.some(isOwn)))
       return emptyTool(usage.observedAt, windows, absent(tool) ? start : null)
     const { hosts, hour, day } = fields(tool.data)
+    if (id !== 'gemini' && data.gemini && absent(tool))
+      return emptyTool(usage.observedAt, windows, start)
     return { ...tool, data: { hosts, hour: windowOf(hour), day: windowOf(day) } }
   }
-  const tools = { claude: toolOf('claude'), codex: toolOf('codex') }
+  const tools = {
+    claude: toolOf('claude'),
+    codex: toolOf('codex'),
+    ...(data.gemini ? { gemini: toolOf('gemini') } : {}),
+  }
   const done = percent(fields(summary.progress).done)
   const isProgressDamaged = summary.progress != null && done === null
   const readingNow =
@@ -129,7 +135,7 @@ export function counterOf(
     used,
   })
   const { content } = panel.tokens
-  if (content) {
+  if (content && !content.gemini) {
     if (absent(tools.claude)) content.all = content.codex
     if (absent(tools.codex)) content.all = content.claude
   }

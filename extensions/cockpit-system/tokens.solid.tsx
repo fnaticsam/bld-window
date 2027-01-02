@@ -28,7 +28,7 @@ import { useTelemetry } from './view.web.ts'
 type Panel = NonNullable<(typeof PanelAction)['result']>
 type Row = ReturnType<typeof percents>[number]
 
-const NAMES = { claude: 'Claude', codex: 'Codex' }
+const NAMES = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }
 const spot = (radius: number, part: number) =>
   [100 + radius * Math.sin(part * 2 * Math.PI), 100 - radius * Math.cos(part * 2 * Math.PI)]
     .map((at) => at.toFixed(2))
@@ -201,7 +201,7 @@ export function TokensBox(props: {
       .places()
       .map(({ id }): PlaceKey => id)
       .concat(null)
-  const by = (source: 'claude' | 'codex') => {
+  const by = (source: 'claude' | 'codex' | 'gemini') => {
     const tokensOf = props.section.content?.[source]?.[period()]
     if (!tokensOf) return undefined
     const steps = tokensOf.shares[0]?.amounts.length ?? 0
@@ -234,11 +234,13 @@ export function TokensBox(props: {
     ].join(' and ')
     const [claude, codex] = view.source() === 'all' ? [by('claude'), by('codex')] : []
     const from =
-      claude && codex
-        ? `Tokens: ${tokens(claude)} from Claude, ${tokens(codex)} from Codex.`
-        : claude !== undefined && codex !== undefined && claude + codex
-          ? `All tokens from ${claude ? 'Claude' : 'Codex'}.`
-          : ''
+      view.source() === 'all' && by('gemini')
+        ? `Tokens: ${tokens(claude || 0)} from Claude, ${tokens(codex || 0)} from Codex, ${tokens(by('gemini')!)} from Gemini.`
+        : claude && codex
+          ? `Tokens: ${tokens(claude)} from Claude, ${tokens(codex)} from Codex.`
+          : claude !== undefined && codex !== undefined && claude + codex
+            ? `All tokens from ${claude ? 'Claude' : 'Codex'}.`
+            : ''
     const cut = chart()?.shares.find(({ place }) => place === key)?.compactions
     return [
       did &&
@@ -272,6 +274,9 @@ export function TokensBox(props: {
               { id: 'all', label: 'All' },
               { id: 'claude', label: 'Claude' },
               { id: 'codex', label: 'Codex' },
+              ...(props.section.content?.gemini
+                ? [{ id: 'gemini' as const, label: 'Gemini' }]
+                : []),
             ]}
             value={view.source()}
           />
@@ -335,7 +340,7 @@ export function TokensBox(props: {
                 </div>
               </div>
               <div class="tm-under">
-                <Show when={claudeShare() !== undefined}>
+                <Show when={claudeShare() !== undefined && !props.section.content?.gemini}>
                   <p class="tm-split">
                     <span>
                       <LeadMark lead="claude" />
@@ -348,6 +353,17 @@ export function TokensBox(props: {
                       <LeadMark lead="codex" />
                       Codex {100 - claudeShare()!}%
                     </span>
+                  </p>
+                </Show>
+                <Show when={view.source() === 'all' && props.section.content?.gemini}>
+                  <p class="tm-split">
+                    <For each={(['claude', 'codex', 'gemini'] as const).filter((id) => by(id))}>
+                      {(id) => (
+                        <span>
+                          <LeadMark lead={id} /> {NAMES[id]} {tokens(by(id)!)}
+                        </span>
+                      )}
+                    </For>
                   </p>
                 </Show>
                 <p class="tm-say">{caption()}</p>

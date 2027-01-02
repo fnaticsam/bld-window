@@ -9,7 +9,7 @@ import type { OwnRow } from './refs.ts'
 const settledAfterMs = 900
 
 export function createView() {
-  const [source, setSource] = createSignal<'all' | 'claude' | 'codex'>('all')
+  const [source, setSource] = createSignal<'all' | 'claude' | 'codex' | 'gemini'>('all')
   const [period, setPeriod] = createSignal<'hours' | 'days'>('hours')
   const [range, setRange] = createSignal<'hours' | 'days' | 'weeks' | 'months' | undefined>(
     undefined,

@@ -177,7 +177,7 @@ function together(a: Window, b: Window): Window {
   }
 }
 
-type Provider = 'claude' | 'codex'
+type Provider = 'claude' | 'codex' | 'gemini'
 function withCockpits(window: Window, provider: Provider, use: CockpitUse, find: Finder): Window {
   const { startsAt, step, steps } = window
   const own = use.used.flatMap(({ root, name, sums }) => {
@@ -270,14 +270,16 @@ function tokensSection(reading: Reading, find: Finder, use: CockpitUse, day: str
     part(reading, 'usage', 'token', now, (data) => {
       const claude = counted('claude', fields(data).claude)
       const codex = counted('codex', fields(data).codex)
+      const gemini = fields(data).gemini ? counted('gemini', fields(data).gemini) : null
       const all = claude &&
         codex && {
-          hours: together(claude.hours, codex.hours),
-          days: together(claude.days, codex.days),
+          hours: together(claude.hours, gemini ? together(codex.hours, gemini.hours) : codex.hours),
+          days: together(claude.days, gemini ? together(codex.days, gemini.days) : codex.days),
         }
       return {
         all: tokensOf(all, find, merged),
         claude: tokensOf(claude, find, merged),
+        gemini: tokensOf(gemini, find, merged),
         codex: tokensOf(codex, find, merged),
       }
     }),

@@ -20,7 +20,7 @@ export type PlaceSetting = {
 
 /**
  * A lane with what only the server may know. `tmux` is its private socket name and session, null for a session
- * outside tmux; `claudeSession` a Claude Code session's ID, when the feed gives it, with `isSessionUnsure` while another lane has the same one, so that it finds the chat but no request, and `pid` the process that runs it on its host; `thread` a Codex session's thread ID; `port` an `@ultimate`'s loopback port. `ended` is the last session
+ * outside tmux; `claudeSession` a Claude Code session's ID, when the feed gives it, with `isSessionUnsure` while another lane has the same one, so that it finds the chat but no request, and `pid` the process that runs it on its host; `thread` a Codex thread or joined Gemini chat ID; `port` an `@ultimate`'s loopback port. `ended` is the last session
  * of a main lane that has ended, as `seen` gave it. `silent`: it takes no messages now. Without it that is not so, or
  * not known. `label` is what settings call it on screen; `name` stays the one that finds it.
  */

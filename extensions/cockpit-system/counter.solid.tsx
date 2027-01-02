@@ -15,8 +15,8 @@ import './counter.css'
 
 type Panel = NonNullable<(typeof PanelAction)['result']>
 
-const NAMES = { all: 'All', claude: 'Claude', codex: 'Codex' }
-const SOURCES = (['all', 'claude', 'codex'] as const).map((id) => ({ id, label: NAMES[id] }))
+const NAMES = { all: 'All', claude: 'Claude', codex: 'Codex', gemini: 'Gemini' }
+const TOOLS = ['claude', 'codex', 'gemini'] as const
 const PERIODS: { id: 'hours' | 'days'; label: string }[] = [
   { id: 'hours', label: '24 hours' },
   { id: 'days', label: '7 days' },
@@ -84,8 +84,14 @@ const FirstReading = (props: { done: number | null }) => (
 function Tokens(props: { counter: Counter; section: Panel['tokens'] }) {
   const view = useTelemetry()
   const content = () => props.section.content
-  const hasBoth = () => !!content()?.claude && !!content()?.codex
-  const source = () => (hasBoth() ? view.source() : content()?.claude ? 'claude' : 'codex')
+  const used = () => TOOLS.filter((id) => content()?.[id]?.days.shares.length)
+  const sources = () => (content()?.all && used().length > 1 ? (['all', ...used()] as const) : [])
+  const source = () =>
+    sources().find((id) => id === view.source()) ??
+    sources()[0] ??
+    used()[0] ??
+    TOOLS.find((id) => content()?.[id]) ??
+    'claude'
   const chart = () => content()?.[source()]?.[view.period()]
   const rows = () => {
     const shown = chart()
@@ -104,11 +110,11 @@ function Tokens(props: { counter: Counter; section: Panel['tokens'] }) {
       end={
         <Show when={chart()}>
           <div class="tm-switches">
-            <Show when={hasBoth()}>
+            <Show when={sources().length}>
               <Choice
                 choose={view.setSource}
                 name="Tokens from"
-                options={SOURCES}
+                options={sources().map((id) => ({ id, label: NAMES[id] }))}
                 value={source()}
               />
             </Show>

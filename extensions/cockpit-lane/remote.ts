@@ -104,6 +104,12 @@ export async function readRemote(
 ): Promise<Read | Missing | Failed> {
   const { host } = target
   if (!isHostName(host)) return unavailable(`${host} is not a host name.`)
+  if (target.lead === 'gemini') {
+    if (run === overSsh) return unavailable('Join this computer with bld to read Gemini chats.')
+    if (!isUuid(target.thread) || target.worker !== undefined || target.ended !== undefined)
+      return unavailable(missing.transcript)
+    kept = undefined
+  }
   if (target.lead === 'codex' && target.worker === undefined && !isUuid(target.thread))
     return noSession(missing.thread)
   if (target.ended !== undefined && !isUuid(endedId(target.ended)))
@@ -129,6 +135,10 @@ export async function readRemote(
   if (answer?.state === 'none') return noSession(missing.none.replace(' here ', ` on ${host} `))
   if (answer?.state === 'several')
     return unavailable(missing.several.replace(' here ', ` on ${host} `))
+  if (answer?.state === 'large' && target.lead === 'gemini')
+    return unavailable('This chat is over 8 MiB. Read older messages in Gemini itself.')
+  if (answer?.state === 'missing' && target.lead === 'gemini')
+    return unavailable('Cannot confirm this chat. Open it in Gemini and try again.')
   if (answer?.state === 'missing')
     return unavailable(target.worker === undefined ? missing.transcript : missing.worker)
   if (answer?.state === 'empty' && typeof answer.identity === 'string')
@@ -208,6 +218,7 @@ export function remoteSessions(ownRun?: Run, now = () => Date.now()) {
     const key = JSON.stringify([
       target.host,
       target.lane,
+      target.lead,
       target.thread,
       target.worker,
       target.ended,

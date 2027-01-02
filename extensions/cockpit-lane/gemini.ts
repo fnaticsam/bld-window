@@ -1,7 +1,7 @@
 import { constants, lstat, open, realpath } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import type { ServerLane } from '../cockpit/api.ts'
-import { lastPage, mostEntries } from './chat.ts'
+import { lastPage, longestRead, mostEntries } from './chat.ts'
 import { isMessage } from './messages.shared.ts'
 import {
   cut,
@@ -14,6 +14,8 @@ import {
   toolCall,
 } from './records.ts'
 import type { Block, Json } from './records.ts'
+import type { Range } from './files.ts'
+import type { RemoteRead } from './remote.ts'
 import { isUuid, unavailable } from './sessions.ts'
 
 function words(value: unknown): string {
@@ -166,6 +168,21 @@ export async function mapGemini(
     page: lastPage(tail, { entries, skipped: 0, startsAt: tail[0]?.at }, 0),
     said,
   }
+}
+
+export async function readJoinedGemini(
+  read: (range: Range) => Promise<RemoteRead>,
+  session: string | null,
+  before?: number,
+) {
+  const missing = unavailable('Open the chat in Gemini so its computer can confirm the session.')
+  if (!isUuid(session)) return missing
+  const result = await read({ length: longestRead })
+  if (result.state !== 'read') return result
+  const { slice } = result
+  if (slice.start !== 0 || slice.bytes.length !== slice.size) return missing
+  const got = await mapGemini(slice.bytes.toString().split('\n'), session, before)
+  return got ? { ...result, ...got } : missing
 }
 
 export async function readGemini(home: string, chat: ServerLane['gemini'], before?: number) {

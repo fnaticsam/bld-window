@@ -265,8 +265,8 @@ export type AccountQuota = {
 export type Counter = {
   parts: ('usage' | 'code' | 'changes' | 'machines')[]
   reading: { done: number | null } | null
-  skipped: ('claude' | 'codex')[]
-  unreadable: ('claude' | 'codex')[]
+  skipped: ('claude' | 'codex' | 'gemini')[]
+  unreadable: ('claude' | 'codex' | 'gemini')[]
   isZoneUnknown: boolean
   problem: string | null
 }
@@ -288,7 +288,7 @@ export const PanelAction = actionRef<
     today: Today
     own: OwnRow[]
     counter?: Counter
-    tokens: Section<Record<'all' | 'claude' | 'codex', Tokens | null>>
+    tokens: Section<Record<'all' | 'claude' | 'codex' | 'gemini', Tokens | null>>
     code: Section<Record<'days' | 'weeks' | 'months', CodeChart> & { hours: HourChart | null }>
     changes: Section<ChangesChart>
     quota: Section<AccountQuota[]>

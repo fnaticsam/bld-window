@@ -139,7 +139,10 @@ function privateFields(row: JsonObject): Private {
       : {}),
     ...(claudeSession ? { claudeSession } : {}),
     tmux: socket && session ? { socket, session } : null,
-    thread: row.agent === 'codex' ? (matching(row.thread_id, uuid)?.toLowerCase() ?? null) : null,
+    thread:
+      row.agent === 'codex' || gemini
+        ? (matching(row.thread_id, uuid)?.toLowerCase() ?? null)
+        : null,
   }
 }
 

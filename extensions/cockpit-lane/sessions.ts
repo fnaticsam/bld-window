@@ -13,7 +13,7 @@ import type { Json } from './records.ts'
 export type Target = {
   host: string
   lane: string
-  lead: 'claude' | 'codex'
+  lead: 'claude' | 'codex' | 'gemini'
   thread: string | null
   worker?: string
   ended?: string
@@ -312,6 +312,7 @@ export function localSessions(places: Places, now = () => Date.now()) {
   return (target: Target) => {
     let kept: Found | undefined
     return async (range: Range): Promise<Read | Missing> => {
+      if (target.lead === 'gemini') return unavailable(missing.transcript)
       const found = kept ?? (await find(target))
       if (!('path' in found)) return found
       if (found.path === null) {

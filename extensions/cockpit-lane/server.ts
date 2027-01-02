@@ -36,7 +36,7 @@ import { turns } from './turns.ts'
 import { watchedBy } from '../../lib/transcribe.ts'
 import { attachedFiles, filesOf, picturesOf } from './attach.ts'
 import type { FarRun } from './attach-far.ts'
-import { readGemini } from './gemini.ts'
+import { readGemini, readJoinedGemini } from './gemini.ts'
 import { lastMessage, readPage } from './chat.ts'
 import { pictureInFile, pictureInUltimate, pictureSent, pictureShown } from './chat-picture.ts'
 import type { Range } from './files.ts'
@@ -684,14 +684,10 @@ export function laneActions(sources: Sources) {
       return unavailable(missing.worker)
     if (!takesMessages(lane.lead) && lane.state === 'offline')
       return unavailable('This lane has ended.')
-    if (lane.lead === 'gemini') {
-      if (!here) return unavailable('Open this Gemini lane on its own computer.')
-      if (worker !== undefined) return unavailable(missing.worker)
-      return { state: 'reader', lead: 'gemini', here, worked, ended: undefined } as const
-    }
+    if (lane.lead === 'gemini' && worker !== undefined) return unavailable(missing.worker)
     if (lane.lead === 'codex' && !worker && !lane.thread) return unavailable(missing.thread)
     const lead = worked?.kind === 'codex-agent' ? 'codex' : lane.lead
-    if (lead !== 'claude' && lead !== 'codex')
+    if (lead !== 'claude' && lead !== 'codex' && lead !== 'gemini')
       return unavailable('The cockpit cannot tell what runs in this lane.')
     const ended = lane.ended ?? undefined
     const target: Target = {
@@ -733,7 +729,9 @@ export function laneActions(sources: Sources) {
     const assignment = worker === undefined ? {} : { assignment: lane.name }
     const got =
       lead === 'gemini'
-        ? await readGemini(host.userHome, lane.gemini, before)
+        ? here
+          ? await readGemini(host.userHome, lane.gemini, before)
+          : await readJoinedGemini(reader.read, lane.thread, before)
         : await readPage(lead, reader.read, { before, isFar: !here, ...assignment })
     if (got.state === 'unavailable') {
       const hasEnded = got.noSession && lane.state === 'offline' && hostFreshness?.state === 'fresh'

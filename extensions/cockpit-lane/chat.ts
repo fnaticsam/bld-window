@@ -10,7 +10,7 @@ import type { RemoteRead } from './remote.ts'
 
 const shortestRead = 512 * 1024
 const longRead = 2 * 1024 * 1024
-const longestRead = 8 * 1024 * 1024
+export const longestRead = 8 * 1024 * 1024
 const fewEntries = 20
 const fewestEntries = 5
 export const mostEntries = 100

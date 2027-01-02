@@ -12,6 +12,8 @@ import { askInTerminal, sessionOf, withSent } from './terminal.shared.ts'
 
 const sharedForMs = 2000
 
+type Places = { place: PlaceSetting; lanes: ServerLane[] }[]
+
 export function createReader(ledger: Ledger, now: () => number = Date.now) {
   let good: (Reading & { at: number }) | undefined
   let shown: Promise<Pick<Reading, 'asks' | 'unreadable'> & { freshness: Freshness }> | undefined
@@ -112,19 +114,26 @@ const ownsMailbox = (lane: ServerLane, ask: LedgerAsk, place: PlaceSetting) => {
 
 const isOver = ({ state }: ServerLane) => state === 'offline'
 
-export function placed(
-  { tmux, askedBy, ...ask }: LedgerAsk,
-  places: { place: PlaceSetting; lanes: ServerLane[] }[],
-): Ask {
+function mailboxes(ask: LedgerAsk, places: Places) {
   const matches = new Map(
     places
       .flatMap(({ place, lanes }) => lanes.map((lane) => ({ place, lane })))
-      .filter(({ place, lane }) => ownsMailbox(lane, { ...ask, tmux, askedBy }, place))
+      .filter(({ place, lane }) => ownsMailbox(lane, ask, place))
       .toSorted((a, b) => Number(isOver(b.lane)) - Number(isOver(a.lane)))
       .map(({ place, lane: { id, lead, label } }) => [id, { place, lead, label }] as const),
   )
+  if ([...matches.values()].some(({ lead }) => lead !== 'codex'))
+    for (const [id, match] of matches) if (match.lead === 'codex') matches.delete(id)
   const leads = new Set([...matches.values()].map(({ lead }) => lead))
   const lead = leads.size === 1 ? [...leads][0] : null
+  return { matches, lead }
+}
+
+export function placed(card: LedgerAsk, places: Places): Ask {
+  const { tmux: _tmux, askedBy: _askedBy, ...ask } = card
+  const { matches, lead } = mailboxes(card, places)
+  if (lead === 'codex')
+    return withoutSecrets({ ...ask, place: null, lead: null, delivery: 'terminal', revision: null })
   if (matches.size === 1) {
     const [[laneId, { place, label }]] = matches
     return withoutSecrets({

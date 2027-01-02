@@ -317,6 +317,31 @@ async function garden(older: Older = busyRelease()) {
   }
 }
 
+it('refuses a foreign worker and a Codex send before reading or recording either', async () => {
+  const { actions, behaviour, ctx, feed, send } = await garden()
+  feed.lanes[1] = { ...feed.lanes[1], lead: 'codex', host: 'laptop' }
+  behaviour.far = vi.fn<() => string>(() => '{}')
+  const commit = vi.spyOn(ctx.host.harness(), 'commit')
+  const named = { place: 'garden', lane: 'l-1' }
+  expect(await actions.session({ ...named, worker: 'w-other' }, ctx)).toMatchObject({
+    state: 'unavailable',
+  })
+  expect(await send('s', named)).toMatchObject({ state: 'refused', reason: /Codex/ })
+  expect(behaviour.far).not.toHaveBeenCalled()
+  expect(commit).not.toHaveBeenCalled()
+})
+
+it('keeps an unknown Codex lane unknown when its records have no turn marker', async () => {
+  const { actions, behaviour, ctx, feed } = await garden()
+  Object.assign(feed.lanes[1], { lead: 'codex', host: 'laptop', thread: key, state: 'unknown' })
+  const chat = '{"type":"session_meta"}\n'
+  const data = deflateSync(chat).toString('base64')
+  behaviour.far = () =>
+    JSON.stringify({ state: 'read', identity: key, size: chat.length, start: 0, data })
+  const session = await actions.session({ place: 'garden', lane: 'l-1' }, ctx)
+  expect(session).toMatchObject({ state: 'open', busy: null })
+})
+
 it('opens the main chat, and sends a message once however often it is asked', async () => {
   const { admitted, opened, paths, send, submitted } = await garden()
   const chat = await opened()

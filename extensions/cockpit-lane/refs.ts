@@ -72,7 +72,7 @@ export type Session = {
   lead: LeadKind
   session: string
   entries: EntryRecord[]
-  busy: boolean
+  busy: boolean | null
   before?: string
   lastMessage?: EntryRecord
   skipped: number

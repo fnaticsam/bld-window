@@ -19,12 +19,12 @@ import {
 import { inProcess } from '../../lib/errors.shared.ts'
 import { hideSecrets } from '../../lib/hide-secrets.shared.ts'
 import type { Lane } from '../cockpit/refs.ts'
-import { ageOf, whyFailed } from '../cockpit/ui.solid.tsx'
+import { ageOf, isOld, laneState, whyFailed } from '../cockpit/ui.solid.tsx'
 import { useScans } from '../cockpit-confirm/ui.solid.tsx'
 import { ApproveMessage, AsApproval } from './approval.solid.tsx'
 import { mostFiles } from './attach.shared.ts'
 import { dropRemoved, laneFilesUntil, partsOf } from './attach.web.ts'
-import { tooLong } from './messages.shared.ts'
+import { takesMessages, tooLong } from './messages.shared.ts'
 import { press, pressed, ReceiptEntry } from './drafts.web.ts'
 import type { useDraft, Outgoing } from './drafts.web.ts'
 import { countIn, helpers, leadNames } from './names.web.ts'
@@ -414,6 +414,11 @@ export function Composer(props: {
   const unread = () =>
     props.session.waits && 'A message still waits here. It goes in with your next one.'
   const canWrite = () => props.session.sending.state !== 'unavailable'
+  const mayWaitUnseen = () => {
+    const { lead, busy, freshness } = props.session
+    const chat = { lane: props.lane.id, busy, old: isOld(freshness) }
+    return !takesMessages(lead) && laneState(props.lane, false, chat) === 'working'
+  }
   const [uploading, setUploading] = createSignal(false)
   const [dictating, setDictating] = createSignal(false)
   const held = () => reason() ?? (elsewhere() ? 'Another session runs this chat now.' : undefined)
@@ -481,7 +486,13 @@ export function Composer(props: {
           !news() && 'max-md:hidden',
         )}
       >
-        <output class="min-w-0 text-muted-foreground">{news()}</output>
+        <output class="min-w-0 text-muted-foreground">
+          {news()}
+          <Show when={mayWaitUnseen()}>
+            {' '}
+            If it waits for a permission, it can look as if it works.
+          </Show>
+        </output>
         <Show when={props.lane.state !== 'offline' && teamOf(props.lane)}>
           {(team) => (
             <Button
@@ -509,7 +520,7 @@ export function Composer(props: {
           </Button>
         </output>
       </Show>
-      <Show when={approving()}>
+      <Show when={takesMessages(props.session.lead) && approving()}>
         {(asked) => (
           <ApproveMessage
             approves={asked().approves}
@@ -523,7 +534,7 @@ export function Composer(props: {
           />
         )}
       </Show>
-      <Show when={draft().lost}>
+      <Show when={takesMessages(props.session.lead) && draft().lost}>
         {(names) => (
           <p class="mb-2 px-1 text-[0.75rem] break-words text-error" role="alert">
             Not attached: {names().join(', ')}. Attach {names().length === 1 ? 'it' : 'them'} again.
@@ -537,7 +548,7 @@ export function Composer(props: {
           </p>
         )}
       </Show>
-      <Show when={canWrite() || uploading() || dictating()}>
+      <Show when={takesMessages(props.session.lead) && (canWrite() || uploading() || dictating())}>
         <div class={canWrite() || dictating() ? 'contents' : 'hidden'}>
           <LaneBox
             draft={props.draft}

@@ -10,7 +10,7 @@ export type LaneState =
   | 'ended'
   | 'unknown'
   | 'last known'
-export type OpenChat = { lane: string; busy: boolean; old: boolean; asks?: true }
+export type OpenChat = { lane: string; busy: boolean | null; old: boolean; asks?: true }
 
 export const openChat = cell<OpenChat | undefined>(undefined)
 export const waitsElsewhere = cell(0)
@@ -25,18 +25,19 @@ export const isOut = ({ line }: Pick<Lane, 'line'>, now = Date.now()) =>
   !!line?.out && (line.out.until ?? Infinity) > now
 
 export function laneState(
-  lane: Pick<Lane, 'id' | 'state' | 'questions' | 'line'>,
+  lane: Pick<Lane, 'id' | 'lead' | 'state' | 'questions' | 'line'>,
   feedOld: boolean,
   chat?: OpenChat,
 ): LaneState {
   const live = chat?.lane === lane.id ? chat : undefined
   if (lane.questions) return 'asks'
   if (lane.state === 'offline') return 'ended'
-  if (live ? live.old : feedOld) return 'last known'
+  if (live?.old || (feedOld && (!live || lane.lead === 'codex'))) return 'last known'
+  if (lane.lead === 'codex' && lane.state === 'unknown') return 'unknown'
   if (live?.asks) return 'asks'
   if (live?.busy) return 'working'
   if (lane.state === 'waiting') return 'asks'
-  const state = live ? 'idle' : lane.state
+  const state = live?.busy === false ? 'idle' : lane.state
   return state === 'idle' && isOut(lane) ? 'out of Claude' : state
 }
 

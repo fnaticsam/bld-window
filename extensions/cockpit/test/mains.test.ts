@@ -73,3 +73,9 @@ it('lists a chosen lane that moved to another project once, where it runs', () =
   expect(eachOnce([...lanes, unread])).toEqual([unread])
   expect(eachOnce([unread, ...lanes])).toEqual([unread])
 })
+
+it('never reopens a Codex thread from a former main lane', () => {
+  const hosts = [{ host: 'box', freshness: { state: 'fresh' as const, at: 1 } }]
+  const chosen = { lane: 'l-1', host: 'box', name: 'tools', lead: 'codex' as const, session: 's' }
+  expect(withMain(place, [], hosts, chosen).lanes[0].ended).toBeNull()
+})

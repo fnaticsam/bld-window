@@ -57,7 +57,7 @@ import { arrived, finished, useDraft, withReceipts } from './drafts.web.ts'
 import { withOwnerMessages } from './lane-messages.web.ts'
 import { fromLastMessage, hasMessage, withEarlier, withLatest } from './loaded.web.ts'
 import type { Loaded } from './loaded.web.ts'
-import { answersIn, isMessage } from './messages.shared.ts'
+import { answersIn, isMessage, takesMessages } from './messages.shared.ts'
 import { newLine, saidIn, useSeen } from './seen.solid.tsx'
 import { TeamLine } from './team.solid.tsx'
 import { leadNames } from './names.web.ts'
@@ -189,6 +189,7 @@ function Chat(
     if (data?.state === 'open' && at !== undefined)
       return lastKnownOf({ ...data, freshness: { state: 'fresh', at } }, readingAgain)
     if (data?.state !== 'unavailable') return data ?? last
+    if (last?.lead === 'codex') return undefined
     return last && lastKnownOf(last, data.reason)
   })
   const laneId = () => {
@@ -701,7 +702,7 @@ function OpenChat(props: {
   )
   const isResting = () => {
     const { busy, waits, freshness } = props.session
-    return !busy && !waits && freshness.state === 'fresh'
+    return busy === false && !waits && freshness.state === 'fresh'
   }
   createEffect(
     () => finished(outgoing(), loaded(), isResting()).map((item) => item.key),
@@ -885,7 +886,7 @@ function OpenChat(props: {
   )
   const foldsQuestions = () => props.session.lane.startsWith('ultimate:')
   const questions = () => (
-    <Show when={!props.worker && Questions()}>
+    <Show when={!props.worker && takesMessages(props.session.lead) && Questions()}>
       {(Open) => {
         const OpenQuestions = Open()
         return (
@@ -915,7 +916,7 @@ function OpenChat(props: {
         {(item) => <LandingProgress old={isWorkOld()} submission={item()} />}
       </Show>
       <Show when={!foldsQuestions()}>{questions()}</Show>
-      <Show when={!props.worker}>
+      <Show when={!props.worker && takesMessages(props.session.lead)}>
         <Outbox
           draft={draft}
           lane={props.session.lane}
@@ -937,7 +938,7 @@ function OpenChat(props: {
         <EntriesTranscript
           after={end()}
           before={start()}
-          busy={props.session.busy}
+          busy={props.session.busy === true}
           isHeld={isHeld()}
           earlier={older()}
           entries={[...leading(), ...entries()]}
@@ -971,7 +972,7 @@ function OpenChat(props: {
         )}
       </Show>
       <Show
-        when={!props.worker}
+        when={!props.worker || !takesMessages(props.session.lead)}
         fallback={
           <div class={cn(column(), 'shrink-0 pt-2 pb-3.5 text-[0.75rem] text-muted-foreground')}>
             <p class="mb-2">This worker takes messages through its lane.</p>

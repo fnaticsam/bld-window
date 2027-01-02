@@ -126,7 +126,7 @@ type Chat =
 type Opened =
   | {
       state: 'chat'
-      busy: boolean
+      busy: boolean | null
       entries: readonly EntryRecord[]
       answers?: readonly number[]
       freshness: Freshness
@@ -137,7 +137,8 @@ type Opened =
 export async function lastSaid(open: () => Promise<Opened>): Promise<Chat> {
   try {
     const chat = await open()
-    if (chat.state === 'unavailable' || chat.freshness.state !== 'fresh') return { state: 'unread' }
+    if (chat.state === 'unavailable' || chat.freshness.state !== 'fresh' || chat.busy === null)
+      return { state: 'unread' }
     const { entries } = chat
     const found = chat.busy || chat.asking ? undefined : askedLast(entries)
     if (!found) return { state: 'none' }

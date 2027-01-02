@@ -65,11 +65,20 @@ export async function lastMessage(
   read: (range: Range) => Promise<RemoteRead>,
   { before, assignment }: { before: number; assignment?: string },
 ) {
+  const tail: Buffer[] = []
   for (let end = before; end > 0 && before - end < longestSearch;) {
     const got = await read({ before: end, length: searchedAtOnce })
     if (got.state !== 'read') return undefined
-    const { start, bytes } = got.slice
-    const first = start > 0 ? bytes.indexOf(10) + 1 : 0
+    const { start, bytes: chunk } = got.slice
+    const first = start > 0 ? chunk.indexOf(10) + 1 : 0
+    end = start
+    if (start && !first) {
+      tail.unshift(chunk)
+      continue
+    }
+    const bytes = tail.length ? Buffer.concat([chunk, ...tail]) : chunk
+    tail.length = 0
+    if (first) tail.push(chunk.subarray(0, first))
     const latest = saidRecords.map((record) => bytes.lastIndexOf(record))
     for (;;) {
       const found = Math.max(...latest)
@@ -84,7 +93,6 @@ export async function lastMessage(
           latest[index] = from > 0 ? bytes.lastIndexOf(record, from - 1) : -1
       })
     }
-    end = first > 0 && first < bytes.length ? start + first : start
   }
   return undefined
 }

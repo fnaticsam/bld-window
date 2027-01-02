@@ -99,7 +99,10 @@ export function withMain(
   const main = listed ?? goneLane(place.id, chosen, readable ? 'offline' : 'unknown')
   const over = main.state === 'offline'
   const { closable: _never, ...kept } = main
-  const shown = over ? { ...kept, ended: chosen.session } : kept
+  const shown =
+    over && kept.lead !== 'codex' && chosen.lead !== 'codex'
+      ? { ...kept, ended: chosen.session }
+      : kept
   return {
     lanes: listed ? lanes.map((lane) => (lane.id === shown.id ? shown : lane)) : [shown, ...lanes],
     main: {

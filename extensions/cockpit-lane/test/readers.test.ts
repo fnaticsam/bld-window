@@ -357,7 +357,8 @@ it('gives the landing log to its own cards without secrets, and says what it can
 
 it('finds the last message before a long run of Codex steps', async () => {
   const step = codexItem({ type: 'function_call_output', call_id: 'c', output: 'x'.repeat(1000) })
-  const text = `${jsonl(codexMessage('user', 'Water the basil'), codexMessage('assistant', 'Watered.'), ...Array.from({ length: 5000 }, () => step))}\n`
+  const reply = { ...codexMessage('assistant', 'Watered.'), padding: 'x'.repeat(5 * 1024 * 1024) }
+  const text = `${jsonl(codexMessage('user', 'Water the basil'), reply, ...Array.from({ length: 5000 }, () => step))}\n`
   const file = Buffer.from(text)
   const said = await lastMessage(
     async (range) => {

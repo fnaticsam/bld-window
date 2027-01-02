@@ -53,7 +53,7 @@ Under `cockpit` in the project's `.ultimate/settings.json`:
 - `laneList`: the absolute path of the command that lists the lanes, `~/.local/bin/fleet-lanes` without it ([lanes](#lanes)). It must be a regular file of this user that nobody else can write.
 - `laneChat`: optional, the absolute path of a program that reads the chats of lanes on another machine ([reading](../cockpit-lane/README.md)). It must be a regular file of this user that nobody else can write. Without it the cockpit reads them over its own ssh.
 - `helpCommands`: optional: the commands an error tells you to run, when yours are called something else. The defaults are `{ "check": "bld check", "answersOn": "bld answers on" }`: what checks the lane list, and what switches on answers to Claude Code from the window. They are only shown, never run.
-- `laneMessage`: the absolute path of the command that sends to Claude Code and Codex ([sending](../cockpit-lane/README.md#sending)). Without it their chats are read only.
+- `laneMessage`: the absolute path of the command that sends to Claude Code ([sending](../cockpit-lane/README.md#sending)). Without it, Claude Code chats are read only.
 - `bld`: optional, the absolute path of the program `bld`, which carries messages between lanes. It turns on [Agent to agent](../cockpit-messages/README.md), the second tab of the Inbox.
 - `prototypes`: the project names in the prototype catalogue that belong to the place.
 

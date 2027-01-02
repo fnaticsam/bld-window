@@ -86,13 +86,15 @@ import { finish, form, goOnWith, leave, start } from '../../new-lane.web.ts'
 
 harness.server = fakeSubscriptions(harness.sources)
 
-const target: Session = { ...session, lane: 'l-2', session: 's-shed', lead: 'codex' }
+const target: Session = { ...session, lane: 'l-2', session: 's-shed' }
+const shed = { ...lanes.lanes[1], lead: 'claude' as const }
+const codexPond = { ...lanes.lanes[1], id: 'l-4', name: 'codex-pond' }
 const answers: Record<string, unknown> = {}
 beforeEach(() => {
   harness.asked.length = 0
   harness.watchers.length = 0
   localStorage.clear()
-  answers['cockpit/lanes'] = lanes
+  answers['cockpit/lanes'] = { ...lanes, lanes: [...lanes.lanes.with(1, shed), codexPond] }
   answers['cockpit/places'] = { places }
   answers['cockpit-lane/send'] = { state: 'queued', id: 'm' }
   answers.shed = { ...target, sending: { state: 'ready' } }
@@ -287,4 +289,15 @@ it('keeps a first message for one project out of the start of another', async ()
   const pond = { request: 'p', host: 'box', name: 'pond', kind: 'empty' as const, repo: null }
   await goOnWith({ ...pond, at: 0, state: 'stopped', reason: null, left: null, again: true }, 'box')
   expect([start.get()?.text, form.get().text]).toEqual(['', 'For the garden'])
+})
+
+it('shows a Codex lane at work without a box, and offers none as a target', async () => {
+  const sending = { state: 'unavailable', reason: 'Write to this lane in Codex itself.' }
+  answers.shed = { ...target, lead: 'codex', busy: true, sending }
+  const { container, until } = show('l-2')
+  await until(() => expect(container.textContent).toContain('Codex itself. If it waits for a'))
+  expect(container.querySelector('textarea')).toBeNull()
+  button('Send message #1 to another lane').click()
+  await until(() => expect(document.body.textContent).toContain('Choose a lane'))
+  expect(document.body.textContent).not.toContain('codex-pond')
 })

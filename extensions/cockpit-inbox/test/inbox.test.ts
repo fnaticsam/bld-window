@@ -491,6 +491,10 @@ it('ties a question to a lane only when exactly one fits on its own host', () =>
       placed({ ...ask, ...change }, [{ place: tools, lanes: on }]),
     )
   expect(tie({})).toEqual(['Tools', 'l-1', 'claude'])
+  const codex = server('l-3', { name: 'tools', lead: 'codex' })
+  expect(tie({}, [codex])[1]).toBeUndefined()
+  expect(tie({}, [...lanes, codex])).toEqual(['Tools', 'l-1', 'claude'])
+  expect(tie({ askedBy: codex.id }, [codex])[1]).toBeUndefined()
   expect(tie({ lane: 'ultimate-tools' })).toEqual(['Tools', 'ultimate:tools', 'ultimate'])
   expect(tie({}, [...lanes, server('l-3', { name: 'tools' })])).toEqual([
     'Tools',

@@ -4,7 +4,7 @@ The bld window shows your Claude Code sessions in one place and lets you answer 
 
 On a Linux computer or Mac that stays on, agents keep working after you close your terminal. Tap an answer in the Inbox.
 
-Pi Durable agents come with bld. On the command line they are called `ultimate`. Codex is planned for January.
+Pi Durable agents come with bld. On the command line they are called `ultimate`. You can see local Codex lanes here and write to them in Codex itself.
 
 **Early version.** Nobody outside the project has audited its security. Read what setup shows you before you say yes.
 

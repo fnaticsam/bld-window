@@ -1,5 +1,9 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
+import type { LeadKind } from '../cockpit/refs.ts'
 import { NoteEntry } from './refs.ts'
+
+export const writeInCodex = 'Write to this lane in Codex itself.'
+export const takesMessages = (lead: LeadKind | null) => lead !== 'codex'
 
 const longestMessage = 16 * 1024
 export const tooLong = (text: string) =>

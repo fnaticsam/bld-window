@@ -127,7 +127,7 @@ function privateFields(row: JsonObject): Private {
     ...(claudeLink ? { claudeLink } : {}),
     ...(claudeSession ? { claudeSession } : {}),
     tmux: socket && session ? { socket, session } : null,
-    thread: row.agent === 'codex' ? matching(row.thread_id, uuid) : null,
+    thread: row.agent === 'codex' ? (matching(row.thread_id, uuid)?.toLowerCase() ?? null) : null,
   }
 }
 
@@ -231,14 +231,24 @@ export function parseFeed(output: string, now: number, confirmed = new Map<strin
     }
   })
   for (const id of confirmed.keys()) if (!seen.has(id)) confirmed.delete(id)
+  const conflicts = (lane: FeedLane) =>
+    lane.thread &&
+    lanes.some(
+      (other) =>
+        other !== lane &&
+        other.thread === lane.thread &&
+        other.state !== 'offline' &&
+        (fresh.has(other.host) || !fresh.has(lane.host)),
+    )
   const isShared = ({ id, claudeSession }: FeedLane) =>
     !!claudeSession &&
     lanes.some((other) => other.id !== id && other.claudeSession === claudeSession)
   return {
     hosts,
-    lanes: lanes.map((lane) =>
-      isShared(lane) ? { ...lane, isSessionUnsure: true as const } : lane,
-    ),
+    lanes: lanes.map((lane) => {
+      if (conflicts(lane)) return { ...lane, thread: null }
+      return isShared(lane) ? { ...lane, isSessionUnsure: true as const } : lane
+    }),
   }
 }
 

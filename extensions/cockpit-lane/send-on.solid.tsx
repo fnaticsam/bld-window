@@ -21,7 +21,7 @@ import { CockpitNavigation, lanesEvery, whyFailed } from '../cockpit/ui.solid.ts
 import { deliver } from './composer.solid.tsx'
 import { useDraft } from './drafts.web.ts'
 import type { Outgoing } from './drafts.web.ts'
-import { isMessage, tooLongToForward } from './messages.shared.ts'
+import { isMessage, takesMessages, tooLongToForward } from './messages.shared.ts'
 import { leadNames } from './names.web.ts'
 import { SessionAction } from './refs.ts'
 import type { Session } from './refs.ts'
@@ -138,7 +138,10 @@ export function SendOn(props: SendingOn & { onClose: () => void }) {
       .data()
       ?.lanes.filter(
         ({ id, state, lead }) =>
-          lead && state !== 'offline' && !(place() === props.here.place && id === props.here.lane),
+          lead &&
+          takesMessages(lead) &&
+          state !== 'offline' &&
+          !(place() === props.here.place && id === props.here.lane),
       ),
   )
   const [edited, setEdited] = createSignal<string>()

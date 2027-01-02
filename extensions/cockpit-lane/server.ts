@@ -1112,7 +1112,6 @@ export function laneActions(sources: Sources) {
     const outside = mayHaveMoved ? await runningOutside(host, place) : []
     const found = await Promise.all(
       lanes.map(async (lane): Promise<(Waiting | undefined)[]> => {
-        if (!takesMessages(lane.lead)) return []
         const asRequest = ({ shown }: (typeof permissions)[number]) => ({
           laneId: lane.id,
           lane: lane.name,
@@ -1121,6 +1120,8 @@ export function laneActions(sources: Sources) {
         })
         if (!isRunning(lane) && outside.some(({ id }) => id === lane.id)) return []
         const named = permissions.filter((item) => item.lane === lane.id).map(asRequest)
+        if (lane.lead === 'codex') return named.filter((item) => item.permission.codex)
+        if (!takesMessages(lane.lead)) return []
         const withoutWords = permissions
           .filter((item) => !item.lane && isRequestOf(item, lane))
           .map(asRequest)
@@ -1499,7 +1500,9 @@ export function laneActions(sources: Sources) {
         const terminal = await terminalsOf(ctx.host).catch(overshadowed)
         const isWorker = named.worker !== undefined
         const asksPermission =
-          !isWorker && takesMessages(lead) && terminal?.asksPermission(asked.lane)
+          !isWorker &&
+          (takesMessages(lead) || lead === 'codex') &&
+          terminal?.asksPermission(asked.lane)
         const picker = shown.asking && (await pickerOf(ctx.host, identity, shown.asking))
         return {
           ...shown,

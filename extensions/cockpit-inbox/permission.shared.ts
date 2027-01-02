@@ -29,7 +29,7 @@ export const askOfPermission = (
   host,
   lane,
   laneId,
-  lead: 'claude',
+  lead: permission.codex ? 'codex' : 'claude',
   at: permission.at,
   delivery: permission.onlyThere ? 'terminal' : 'ready',
   truncated: false,

@@ -142,6 +142,7 @@ export type NeedsScan = { approves: Category } | { prompt: string; revision: str
  * With `mayBeQuestion` it came without words and its chat does not tell yet, so it may be the question that chat shows next. `helper` is the type of the subagent or workflow step that asks.
  */
 export type Permission = {
+  codex?: true
   id: string
   revision: string
   at: number
@@ -161,11 +162,18 @@ export type Permission = {
  * How a permission dialog closed: by an answer from `here`, in its `terminal`, `refused` by Claude Code when its two
  * minutes were over, or `gone` with its session. `unknown`: nobody can say, so neither may the page.
  */
-export type PermissionEnding = 'here' | 'terminal' | 'refused' | 'gone' | 'unknown'
+export type PermissionEnding =
+  | 'here'
+  | 'passed'
+  | 'handedOver'
+  | 'terminal'
+  | 'refused'
+  | 'gone'
+  | 'unknown'
 
 /**
  * The answer to exactly the dialog that `id` and `revision` name: this one call once, or not, with `words` for Claude.
- * → `used`: Claude Code took it. `ended`: the dialog closed another way, so it did not count. `refused`: nothing was
+ * → `used`: Claude Code took it or bld passed it to Codex. `ended`: the dialog closed another way, so it did not count. `refused`: nothing was
  * sent. `unknown`: it may still count; `check` then only looks what became of the same `key` and never sends.
  */
 export const AnswerPermissionAction = actionRef<

@@ -113,10 +113,14 @@ function Request(props: { permission: Permission }) {
         when={props.permission.warning}
         fallback={
           <Show when={!props.permission.warningKnown}>
-            <p class="mt-1.5 text-warning">
+            <p
+              class={['mt-1.5', props.permission.codex ? 'text-muted-foreground' : 'text-warning']}
+            >
               {fields()[0]?.name === 'screen'
                 ? 'This is a copy of its screen, so part of it may be missing.'
-                : 'Claude Code may show a warning of its own in the terminal. It is not shown here.'}
+                : props.permission.codex
+                  ? 'Press any key in the Codex terminal to answer there instead.'
+                  : 'Claude Code may show a warning of its own in the terminal. It is not shown here.'}
             </p>
           </Show>
         }
@@ -248,13 +252,13 @@ export function PermissionCard(props: {
       <Request permission={permission()} />
       <Show when={takesAnswer()}>
         <Textarea
-          aria-label="Tell Claude why not, optional"
+          aria-label="Reason for saying no, optional"
           autoResize
           class="mt-3 block max-h-40 min-h-10 resize-none rounded-[10px] bg-card px-3 py-[9px] text-[13px] leading-[1.45] max-md:min-h-11 max-md:text-[16px]"
           disabled={isLocked()}
           maxlength={mostWords}
           onValueChange={(text) => typeWords(qid(), text)}
-          placeholder="If not, tell Claude why (optional)"
+          placeholder="If you say no, explain why (optional)"
           rows={1}
           spellcheck
           value={wordsFor(qid())}
@@ -318,6 +322,8 @@ export function PermissionCard(props: {
 
 const endings: Record<PermissionEnding, string> = {
   here: 'It was answered from here.',
+  passed: 'Your answer was passed to Codex.',
+  handedOver: 'Handed back to the Codex terminal. Answer there.',
   terminal: 'It was answered in the terminal.',
   refused: 'Claude Code refused it after 2 minutes.',
   gone: 'The session or helper ended before an answer.',
@@ -363,7 +369,9 @@ function Answered(props: { given: Given }) {
               )}
             </Show>
             <div class="mt-1.5 text-[12px] text-muted-foreground tabular-nums">
-              Claude Code took it at {formatTime(props.given.at)}
+              {props.given.ask.permission?.codex
+                ? 'Your answer was passed to Codex.'
+                : `Claude Code took it at ${formatTime(props.given.at)}`}
             </div>
           </>
         }

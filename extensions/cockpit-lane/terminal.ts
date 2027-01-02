@@ -203,6 +203,7 @@ function permissionOf(card: Json): OpenPermission {
       revision: String(card.revision),
       at: Date.parse(String(card.opened)),
       ...safe,
+      ...(card.codex === true ? { codex: true as const } : {}),
       warningKnown: card.warning_known === true,
       ourWarning: stringOf(card.fleet_warning) ?? null,
       refusedAt: typeof card.blocks_at === 'string' ? Date.parse(card.blocks_at) : null,
@@ -223,6 +224,8 @@ const withoutText = (card: Json): Json => ({
 
 const endings: Record<string, PermissionEnding> = {
   answered_here: 'here',
+  passed: 'passed',
+  handed_over: 'handedOver',
   answered_in_terminal: 'terminal',
   timed_out: 'refused',
   gone: 'gone',
@@ -344,7 +347,8 @@ export function terminalMessages(
   }
 
   async function sweep() {
-    const reply = await ask(['cards'], 20 * second)
+    const current = await ask(['cards', '--codex'], 20 * second)
+    const reply = Array.isArray(current?.prompts) ? current : await ask(['cards'], 20 * second)
     if (!Array.isArray(reply?.prompts))
       throw new Error('The command gave an answer the cockpit cannot read. Update it.')
     const open = reply.prompts
@@ -446,7 +450,8 @@ export function terminalMessages(
       const state = stringOf(reply?.state) ?? ''
       if (reply?.closed === true) return { state: 'refused', reason: notAnswered }
       if (reply?.id === null) return { state: 'unknown' }
-      if (state === 'read') return { state: 'used' }
+      if (state === 'read' || state === 'passed') return { state: 'used' }
+      if (state === 'handed_over') return { state: 'ended', ending: 'handedOver' }
       if (state === 'answered_in_terminal' || state === 'timed_out')
         return { state: 'ended', ending: endings[state] }
       if (state === 'withdrawn') return { state: 'ended', ending: 'gone' }

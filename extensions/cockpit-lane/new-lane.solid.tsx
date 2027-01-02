@@ -43,9 +43,11 @@ import {
 } from '@/sdk/solid'
 import { every } from '../../lib/timers.shared.ts'
 import { LanesAction, PlacesAction } from '../cockpit/refs.ts'
-import { CockpitNavigation, LeadMark, whyFailed } from '../cockpit/ui.solid.tsx'
+import { CockpitNavigation, LeadMark, leadNames, whyFailed } from '../cockpit/ui.solid.tsx'
 import { RepoLabel } from '../sidebar/ui.solid.tsx'
+import { canSendFirst } from './messages.shared.ts'
 import {
+  agentKey,
   askIfOffered,
   begin,
   busy,
@@ -398,7 +400,7 @@ function GoOn(props: { row: Unfinished; computer: string; isMain?: true }) {
   const isStarting = () => props.row.state === 'starting'
   const confirms = () => {
     const { name: project, kind, repo } = props.row
-    const hasMessage = !!messageFor(wanted(), project)
+    const hasMessage = !props.row.agent && !!messageFor(wanted(), project)
     if (!isStarting())
       return `Goes on: ${makes({ project, kind, repo: repo ?? undefined }, props.computer, hasMessage)}`
     return hasMessage ? `Sends ${project} the first message once it is open` : undefined
@@ -427,6 +429,7 @@ function UnfinishedRow(props: { row: Unfinished; computer: string; children?: JS
       <span class="min-w-0 flex-1 wrap-anywhere">
         <b class="block font-[550]">{props.row.name}</b>
         <span class={cn('block', small)}>
+          {props.row.agent && `${leadNames[props.row.agent]}, `}
           {props.computer && `${props.computer}, `}
           {formatAgo(props.row.at, now(), { ago: true })}
         </span>
@@ -509,6 +512,11 @@ function Wish(props: {
       const data = await api.action(NewLaneChoicesAction, {}, doIn)
       setChoices({ data })
       creates.set(data.creates)
+      if (data.agents) {
+        const last = form.get().agent ?? localStorage.getItem(agentKey)
+        change({ agent: data.agents.find((id) => id === last) ?? data.agents[0] })
+        if (form.get().picked?.kind !== 'project') change({ picked: undefined })
+      }
       const here = [
         ...new Set(
           data.projects.flatMap(({ name, place }) => (place === props.place ? [name] : [])),
@@ -545,6 +553,14 @@ function Wish(props: {
   const isAlone = () => computers().length === 1
   const computerOf = (id: string) =>
     isAlone() ? '' : (computers().find((item) => item.id === id)?.name ?? id)
+  const agents = () => choices().data?.agents ?? []
+  const agent = () => agents().find((id) => id === wanted().agent)
+  const startLabel = () => {
+    const picked = agent()
+    return picked ? `Start ${leadNames[picked]}` : 'Start'
+  }
+  const canWrite = () => canSendFirst(agent(), choices().data?.writes ?? !agents().length)
+  const message = () => (canWrite() ? wanted().text.trim() : '')
   const picked = () => wanted().picked
   const rows = createMemo(() =>
     (choices().data?.projects ?? []).filter(
@@ -594,7 +610,7 @@ function Wish(props: {
   const go = () => {
     const [lane, on] = [picked(), host()]
     if (!lane || !on) return
-    void begin({ ...lane, host: on, computer: computerOf(on), text: wanted().text.trim() })
+    void begin({ ...lane, agent: agent(), host: on, computer: computerOf(on), text: message() })
   }
   const letGo = () => {
     forgetRefused()
@@ -709,7 +725,35 @@ function Wish(props: {
                 />
               </Show>
             </Show>
-            <Show when={!isTaken() && choices().data}>
+            <Show when={!isTaken() && !holder() && agents().length > 1}>
+              <h3 class={heading} id="new-lane-agent">
+                Agent
+              </h3>
+              <SegmentedControl
+                aria-labelledby="new-lane-agent"
+                class="flex w-full"
+                onValueChange={(value) => {
+                  const next = agents().find((id) => id === value)
+                  if (!next) return
+                  localStorage.setItem(agentKey, next)
+                  change({ agent: next })
+                }}
+                value={agent() ?? null}
+              >
+                <For each={agents()} keyed={(id) => id}>
+                  {(id) => (
+                    <SegmentedControlItem
+                      class="h-11 min-w-0 flex-1 justify-center gap-1.5 px-1 font-sans text-[0.8125rem]"
+                      value={id()}
+                    >
+                      <LeadMark class="size-4 shrink-0" lead={id()} />
+                      {id() === 'claude' ? 'Claude' : leadNames[id()]}
+                    </SegmentedControlItem>
+                  )}
+                </For>
+              </SegmentedControl>
+            </Show>
+            <Show when={!isTaken() && choices().data && canWrite()}>
               <textarea
                 aria-label="First message"
                 class={cn(box, 'mt-4 shrink-0')}
@@ -740,8 +784,8 @@ function Wish(props: {
                 <Show when={asksTrust() && host()}>
                   {(on) => (
                     <Fact color="text-(--cockpit-violet)" icon={SquareTerminal}>
-                      Claude will ask once in the terminal{onIt(computerOf(on()))} if you trust this
-                      folder.
+                      If {leadNames[agent() ?? 'claude']} asks you to sign in or trust this folder,
+                      answer in its terminal{onIt(computerOf(on()))}.
                     </Fact>
                   )}
                 </Show>
@@ -779,14 +823,12 @@ function Wish(props: {
           fallback={
             <Button
               data-agent-confirm={
-                picked() && host()
-                  ? makes(picked()!, computerOf(host()!), !!wanted().text.trim())
-                  : undefined
+                picked() && host() ? makes(picked()!, computerOf(host()!), !!message()) : undefined
               }
-              disabled={!picked() || !host() || !!now()}
+              disabled={!picked() || !host() || !!now() || (!!choices().data?.agents && !agent())}
               onClick={go}
             >
-              Start
+              {startLabel()}
             </Button>
           }
         >
@@ -863,11 +905,23 @@ const doing: Record<StartStep, string> = {
   github: 'Making its private GitHub project.',
   save: 'Saving the first version to GitHub.',
   list: 'Adding it to your projects.',
-  open: 'Opening Claude.',
+  open: 'Opening the lane.',
 }
 
 function Stones(props: { start: Start; isStill?: boolean }) {
-  const all = () => stones[props.start.kind]
+  const all = (): Stone[] => {
+    const id = props.start.agent
+    if (!id) return stones[props.start.kind]
+    if (id === 'claude') return stones.project
+    return [
+      {
+        ...claude,
+        name: leadNames[id],
+        color: `var(--cockpit-${id})`,
+        icon: (icon) => <LeadMark class={cn(icon.class, 'text-white')} lead={id} />,
+      },
+    ]
+  }
   const at = () => {
     const { now } = props.start
     if (now.state === 'opened') return all().length
@@ -1185,17 +1239,13 @@ function Follow(props: { start: Start }) {
 export function NewLane() {
   const surface = useSurface()
   const isVisible = usePageVisible()
-  const isOffered = useExternal(offered.get, offered.subscribe)
   const isOpen = useExternal(newLane.get, newLane.subscribe)
   const now = useExternal(start.get, start.subscribe)
   const [going, setGoing] = createSignal<Going>()
   const isHere = () => surface() === 'cockpit' && isVisible()
-  createEffect(
-    () => isHere() && !isOffered(),
-    (isUnknown) => {
-      if (isUnknown) void askIfOffered()
-    },
-  )
+  createEffect(isHere, (visible) => {
+    if (visible) void askIfOffered()
+  })
   createEffect(
     () => {
       const at = now()

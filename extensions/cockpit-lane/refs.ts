@@ -647,8 +647,11 @@ export type StartKind = 'project' | 'empty' | 'github'
 /** What a start is doing: its folder, the copy, its GitHub project, saving to that, the project list, or Claude itself. */
 export type StartStep = 'folder' | 'copy' | 'github' | 'save' | 'list' | 'open'
 
+export type StartAgent = Exclude<LeadKind, 'ultimate'>
+
 /** One start, for ever the same under its `request`, which the server made. `repo` is `owner/name`, for a copy only. */
 export type LaneStart = {
+  agent?: StartAgent
   request: string
   host: string
   project: string
@@ -665,6 +668,8 @@ export type LaneStart = {
  * nothing new and no copy from GitHub.
  */
 export type NewLaneChoices = {
+  agents?: StartAgent[]
+  writes?: boolean
   creates: boolean
   computers: { id: string; name: string; reason: string | null }[]
   projects: {
@@ -678,6 +683,7 @@ export type NewLaneChoices = {
     place: string | null
   }[]
   unfinished: {
+    agent?: StartAgent
     request: string
     host: string
     name: string

@@ -1,10 +1,15 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import type { Lane } from '../cockpit/refs.ts'
 import { NoteEntry } from './refs.ts'
+import type { StartAgent } from './refs.ts'
+import { takesMessages } from '../../lib/lane-name.shared.ts'
+
+export { takesMessages }
 
 export const takesNotes = (lead: Lane['lead']) => lead !== 'codex'
 
-export { takesMessages } from '../../lib/lane-name.shared.ts'
+export const canSendFirst = (agent: StartAgent | undefined, writes: boolean) =>
+  writes && takesMessages(agent ?? 'claude')
 
 export const writeInTerminal = 'Write to this lane in Codex itself.'
 

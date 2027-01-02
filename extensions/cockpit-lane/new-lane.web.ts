@@ -3,6 +3,7 @@ import { pace } from '../../lib/timers.shared.ts'
 import { api, ROOT } from '@/sdk/solid'
 import { replyWasLost, whyFailed } from '../cockpit/ui.solid.tsx'
 import { deliver } from './composer.solid.tsx'
+import { canSendFirst } from './messages.shared.ts'
 import { useDraft } from './drafts.web.ts'
 import type { Outgoing } from './drafts.web.ts'
 import {
@@ -25,12 +26,19 @@ export type Start = LaneStart & {
   handed?: true
   isShown?: true
 }
-export type Picked = Pick<LaneStart, 'project' | 'kind' | 'repo'>
-export type Form = { picked?: Picked; host?: string; isNew?: true; text: string }
+export type Picked = Pick<LaneStart, 'agent' | 'project' | 'kind' | 'repo'>
+export type Form = {
+  agent?: LaneStart['agent']
+  picked?: Picked
+  host?: string
+  isNew?: true
+  text: string
+}
 type Wanted = Picked & Pick<Start, 'host' | 'computer' | 'text'>
 export type Unfinished = NewLaneChoices['unfinished'][number]
 
 const storageKey = 'cockpit-lane.start'
+export const agentKey = 'cockpit-lane.last-agent'
 const formKey = 'cockpit-lane.new-lane'
 export const goesByItselfMs = 15 * 60_000
 const doIn = { conversationId: ROOT }
@@ -51,7 +59,8 @@ export const hasNews = ({ now, told }: Start) =>
 export const messageFor = ({ picked, text }: Form, project: string) =>
   picked?.project === project ? text.trim() : ''
 
-const formOf = ({ project, kind, repo, host, text }: Start): Form => ({
+const formOf = ({ agent, project, kind, repo, host, text }: Start): Form => ({
+  agent,
   picked: { project, kind, repo },
   host,
   text,
@@ -60,7 +69,7 @@ const formOf = ({ project, kind, repo, host, text }: Start): Form => ({
 
 export const newLane = cell(false)
 export const offered = cell(false)
-export const creates = cell(true)
+export const creates = cell(false)
 export const start = cell(stored())
 export const busy = cell<'opening' | 'checking' | 'looking' | undefined>(undefined)
 export const problem = cell<string | undefined>(undefined)
@@ -77,7 +86,10 @@ function show(next: Start | undefined) {
   const { picked, text } = form.get()
   if (next && madeNothing(next) && !picked && !text) writeForm(formOf(next))
 }
-show(start.get())
+const restored = start.get()
+if (restored?.agent && restored.now.state === 'opened')
+  change(restored.request, { now: { state: 'asked' } })
+else show(restored)
 
 addEventListener('storage', ({ key }) => {
   if (key === storageKey || key === null) show(stored())
@@ -133,11 +145,11 @@ async function alone(act: () => Promise<void>) {
 }
 
 async function ask(
-  { request, host, project, kind, repo }: LaneStart,
+  { request, host, project, kind, repo, agent }: LaneStart,
   check?: true,
   signal?: AbortSignal,
 ): Promise<Started> {
-  const lane = { request, host, project, kind, ...(repo ? { repo } : {}) }
+  const lane = { request, host, project, kind, ...(agent && { agent }), ...(repo && { repo }) }
   try {
     return await api.action(
       StartLaneAction,
@@ -192,7 +204,11 @@ const isFree = () => {
 }
 
 const isSame = (a: Wanted, b: Wanted) =>
-  a.host === b.host && a.project === b.project && a.kind === b.kind && a.repo === b.repo
+  a.host === b.host &&
+  a.project === b.project &&
+  a.kind === b.kind &&
+  a.repo === b.repo &&
+  a.agent === b.agent
 
 export const begin = (wanted: Wanted) =>
   pressed(async () => {
@@ -212,13 +228,13 @@ export const tryAgain = () =>
   })
 
 export const goOnWith = (
-  { request, host, name: project, kind, repo, state }: Unfinished,
+  { request, host, name: project, kind, repo, agent, state }: Unfinished,
   computer: string,
 ) =>
   pressed(async () => {
     if (!isFree()) return
-    const text = messageFor(form.get(), project)
-    const lane = { request, host, project, kind, ...(repo ? { repo } : {}) }
+    const text = agent ? '' : messageFor(form.get(), project)
+    const lane = { request, host, project, kind, ...(agent && { agent }), ...(repo && { repo }) }
     const isStarting = state === 'starting' || undefined
     await run({ ...lane, computer, text, key: crypto.randomUUID() }, isStarting)
   })
@@ -284,7 +300,7 @@ export const finish = (isPressed: boolean) =>
     const opened = start.get()
     if (opened?.now.state !== 'opened') return
     const { request, at, text, now } = opened
-    if (text && !isHanded(opened)) {
+    if (text && canSendFirst(opened.agent, true) && !isHanded(opened)) {
       const isLate = !isPressed && Date.now() - at > goesByItselfMs
       busy.set('opening')
       const unsent = isLate

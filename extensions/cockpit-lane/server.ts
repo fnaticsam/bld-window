@@ -416,13 +416,27 @@ const looksForIt = 15
 const betweenLooks = 2000
 async function isListed(
   { host, signal }: ActionContext,
-  { place, lane, on, at }: { place: string; lane: string; on: string; at: number },
+  {
+    place,
+    lane,
+    on,
+    at,
+    agent,
+  }: {
+    place: string
+    lane: string
+    on: string
+    at: number
+    agent?: LaneStart['agent']
+  },
 ) {
   for (let looks = 0; looks < looksForIt; looks++) {
     if (looks) await pace(betweenLooks, signal)
     const { lanes, hosts } = await host.need(CockpitApi).lanes(place, { again: true })
     const read = hosts.find((item) => item.host === on)?.freshness
-    const found = lanes.find(({ id }) => id === lane)
+    const found = lanes.find(
+      (row) => row.id === lane && row.host === on && (!agent || row.lead === agent),
+    )
     if (read?.state === 'fresh' && read.at > at && found && found.state !== 'offline') return true
   }
   return false
@@ -432,12 +446,12 @@ const placeOf = (places: PlaceSetting[], project: string) => ownerOf(places, pro
 
 async function newLaneChoices(ctx: ActionContext): Promise<NewLaneChoices> {
   const asked = await closerOf(ctx)
-  const [listed, { lanes }] = await Promise.all([
-    starter.list(...asked),
-    closer.closed(...asked).catch((error: unknown) => {
-      throw new Error('The closed lanes could not be read. Try again.', { cause: error })
-    }),
-  ])
+  const listed = await starter.list(...asked)
+  const { lanes } = listed.agents
+    ? { lanes: [] }
+    : await closer.closed(...asked).catch((error: unknown) => {
+        throw new Error('The closed lanes could not be read. Try again.', { cause: error })
+      })
   const places = await ctx.host.need(CockpitApi).places()
   const closed = new Map<string, NewLaneChoices['closed'][number]>()
   for (const { project, ...lane } of lanes.toSorted((a, b) => b.at - a.at)) {
@@ -485,7 +499,7 @@ async function whereItIs(
   if (now.state === 'refused')
     return { ...now, open: now.open && { ...now.open, place: placeOf(places, lane.project) } }
   if (now.state !== 'opened') return now
-  const stillStarting = { state: 'starting' as const, step: 'open' as const, reason: null }
+  const stillStarting = { state: 'starting' as const, step: 'open' as const, reason: now.notes }
   if (!project) return stillStarting
   const place = placeOf(places, project.name)
   if (!place)
@@ -493,26 +507,27 @@ async function whereItIs(
       ...stillStarting,
       reason: `It is open, but no project here shows it. Add ${project.name} to the lanes of its place in cockpit.places.`,
     }
-  const listed = await isListed(ctx, { place, lane: now.lane, on: lane.host, at })
+  const listed = await isListed(ctx, {
+    place,
+    lane: now.lane,
+    on: lane.host,
+    at,
+    agent: lane.agent,
+  })
   return listed ? { ...now, place } : stillStarting
 }
 
 async function startLane(ctx: ActionContext, args: Record<string, unknown>): Promise<Started> {
-  if (args.agent === 'gemini')
-    return {
-      state: 'refused',
-      code: 'terminal_only',
-      reason: 'Start a Gemini lane in your terminal.',
-      left: null,
-      again: false,
-      open: null,
-      request: null,
-    }
   const lane = laneToStart(args)
   const check = args.check === true
   const taken = check ? undefined : await takenBy(ctx, lane)
   if (taken) return taken
   const asked = await closerOf(ctx)
+  if (lane.agent && !check) {
+    const choices = await starter.list(...asked)
+    if (!choices.agents?.includes(lane.agent))
+      throw new Error('Choose an available agent in New lane.')
+  }
   const at = Date.now()
   const reply = await starter[check ? 'check' : 'start'](...asked, lane)
   return await whereItIs(ctx, lane, reply, at).catch((error: unknown) => {

@@ -82,6 +82,7 @@ vi.mock('../../../../web/src/sdk/client.ts', async () => {
 import { api, store } from '../../../../web/src/sdk/client.ts'
 import { LanePage } from '../../lane.solid.tsx'
 import { sentOn } from '../../send-on.web.ts'
+import { canSendFirst } from '../../messages.shared.ts'
 import { finish, form, goOnWith, leave, start } from '../../new-lane.web.ts'
 
 harness.server = fakeSubscriptions(harness.sources)
@@ -272,6 +273,7 @@ it('asks for a picture only once it is in view, holds it only while it is, and s
 })
 
 it('sends a first message once, and never after Don’t send', async () => {
+  expect(canSendFirst('codex', true) || canSendFirst('gemini', true)).toBe(false)
   const now = { state: 'opened' as const, lane: 'l-2', place: 'tools', notes: null }
   const lane = { request: 'r', host: 'box', project: 'shed', kind: 'project' as const, now }
   for (const count of [0, 1]) {

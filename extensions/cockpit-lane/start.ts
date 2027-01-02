@@ -5,7 +5,7 @@ import { onlyOursToChange } from '../../lib/own-command.ts'
 import { askBeside, isHost, isLane, isSha64, warn } from './close.ts'
 import { cut, isObject, stringOf } from './records.ts'
 import type { Json } from './records.ts'
-import type { GithubProject, LaneStart, NewLaneChoices, StartStep } from './refs.ts'
+import type { GithubProject, LaneStart, NewLaneChoices, StartAgent, StartStep } from './refs.ts'
 
 type Project = { name: string; color: string }
 export type Reply = { project: Project | null } & (
@@ -22,7 +22,7 @@ export type Reply = { project: Project | null } & (
     }
   | { state: 'unknown'; reason?: string }
 )
-type Listed = {
+type Listed = Pick<NewLaneChoices, 'agents' | 'writes'> & {
   creates: boolean
   computers: NewLaneChoices['computers']
   projects: Omit<NewLaneChoices['projects'][number], 'place'>[]
@@ -57,14 +57,19 @@ const said = (value: unknown) => {
 
 export const newRequest = () => randomBytes(32).toString('hex')
 
-export function laneToStart({ request, host, project, kind, repo }: Json): LaneStart {
+const isAgent = (value: unknown): value is StartAgent =>
+  value === 'claude' || value === 'codex' || value === 'gemini'
+
+export function laneToStart({ request, host, project, kind, repo, agent }: Json): LaneStart {
   const known = kinds.find((each) => each === kind)
   const isNamed = known === 'project' ? isFolderName(project) : isNewName(project)
   if (!isSha64(request) || !isHost(host) || !known || !isNamed || typeof project !== 'string')
     throw new Error('Name the new lane as the page does. Reload the page.')
+  if (agent !== undefined && (!isAgent(agent) || known !== 'project'))
+    throw new Error('Choose an agent from the list.')
   if (known !== 'github') {
     if (repo !== undefined) throw new Error('Only a copy from GitHub names a GitHub project.')
-    return { request, host, project, kind: known }
+    return { request, host, project, kind: known, ...(agent && { agent }) }
   }
   if (!isRepo(repo)) throw new Error('Name the GitHub project as owner/name.')
   return { request, host, project, kind: known, repo }
@@ -81,9 +86,13 @@ const createsIn = ({ creates }: Json) => creates !== false
 
 function listedIn(reply: Json): Listed {
   const creates = createsIn(reply)
+  const agents = Array.isArray(reply.agents) ? reply.agents.filter(isAgent) : undefined
+  if (reply.agents !== undefined && !agents) throw unreadable()
   const [isShown, isStartable] = creates ? [isListedName, isProject] : [isFolderName, isFolderName]
   return {
     creates,
+    agents,
+    writes: agents ? reply.writes === true : true,
     computers: rows(reply.computers).map(({ id, name, reason }) => {
       if (!isHost(id)) throw unreadable()
       return { id, name: said(name) ?? id, reason: said(reason) }
@@ -114,6 +123,7 @@ function listedIn(reply: Json): Listed {
         name,
         kind: known,
         repo: isRepo(repo) ? repo : null,
+        ...(isAgent(more.agent) && { agent: more.agent }),
         at: began,
         state: more.state === 'starting' ? 'starting' : 'stopped',
         reason: said(more.reason),
@@ -182,8 +192,9 @@ const saysNothingOfTheStart = new Set([
 
 export function laneStarter(now = () => Date.now()) {
   const underway = new Map<string, Promise<Reply>>()
-  let known: { at: number; isOffered: boolean; creates: boolean } | undefined
+  let known: { until: number; isOffered: boolean; creates: boolean } | undefined
   let asking: Promise<boolean> | undefined
+  const key = (actor: string, lane: LaneStart) => JSON.stringify([actor, lane])
 
   async function read(message: string, verb: 'list' | 'github', actor: string, failed: string) {
     const reply = await askBeside(message, program, verb, { actor }, looks).catch(
@@ -192,10 +203,12 @@ export function laneStarter(now = () => Date.now()) {
         throw new Error(failed)
       },
     )
-    if (verb === 'list' && reply) {
+    if (verb === 'list' && reply?.result === 'list') {
       const creates = createsIn(reply)
       const hasNone = !creates && Array.isArray(reply.projects) && !reply.projects.length
-      known = { at: now(), isOffered: reply.code !== 'no_computers' && !hasNone, creates }
+      const lasts = hasNone ? notOfferedForMs : offeredForMs
+      const until = reply.agents === undefined ? now() + lasts : now()
+      known = { until, isOffered: reply.code !== 'no_computers' && !hasNone, creates }
     }
     if (reply?.result !== verb) throw new Error(said(reply?.reason) ?? failed)
     return reply
@@ -205,15 +218,16 @@ export function laneStarter(now = () => Date.now()) {
     listedIn(await read(message, 'list', actor, 'The computers could not be read. Try again.'))
 
   async function isOffered(message: string, actor: string) {
-    await list(message, actor).catch(meansNone)
-    return known?.isOffered ?? true
+    const choices = await list(message, actor).catch(meansNone)
+    return !!choices && !!known?.isOffered && choices.agents?.length !== 0
   }
 
   async function outcome(message: string, actor: string, lane: LaneStart, check: boolean) {
-    const { request, host, project, kind, repo } = lane
-    const named = check
-      ? { actor, host, request }
-      : { actor, host, project, kind, ...(repo ? { repo } : {}), request }
+    const { request, host, project, kind, repo, agent } = lane
+    const named =
+      check && !agent
+        ? { actor, host, request }
+        : { actor, host, project, kind, ...(repo && { repo }), ...(agent && { agent }), request }
     try {
       const verb = check ? 'started' : 'start'
       const reply = replyIn(await askBeside(message, program, verb, named, check ? looks : starts))
@@ -254,8 +268,7 @@ export function laneStarter(now = () => Date.now()) {
           return false
         })
       if (!installed) return false
-      const lasts = known?.isOffered ? offeredForMs : notOfferedForMs
-      if (known && now() - known.at < lasts) return known.isOffered
+      if (known && now() < known.until) return known.isOffered
       asking ??= isOffered(message, actor).finally(() => {
         asking = undefined
       })
@@ -263,16 +276,16 @@ export function laneStarter(now = () => Date.now()) {
     },
 
     async start(message: string, actor: string, lane: LaneStart): Promise<Reply> {
-      const running = underway.get(lane.request)
+      const running = underway.get(key(actor, lane))
       if (running) return await running
       const starting = outcome(message, actor, lane, false).finally(() =>
-        underway.delete(lane.request),
+        underway.delete(key(actor, lane)),
       )
-      underway.set(lane.request, starting)
+      underway.set(key(actor, lane), starting)
       return await starting
     },
 
     check: async (message: string, actor: string, lane: LaneStart): Promise<Reply> =>
-      await (underway.get(lane.request) ?? outcome(message, actor, lane, true)),
+      await (underway.get(key(actor, lane)) ?? outcome(message, actor, lane, true)),
   }
 }
